@@ -126,36 +126,23 @@ def run_target(rep):
     shepherd = initiate_shepherds(0, N_SHEPHERD, L3)
     # self-organized flocking
     for tick in range(TICK):
-        agents_update, shepherd_update, max_agents_indices = evolve(
+        agents_update, shepherd_update, _ = evolve(
             agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE
         )
         agents = agents_update
         shepherd = shepherd_update
-    # prepare the shepherd and record data
+    # prepare the shepherd
     shepherd = initiate_shepherds(N_SHEPHERD, N_SHEEP, L3)
-    data_agents = np.zeros(
-        (agents.shape[0], agents.shape[1], ITERATIONS), float
-    )
-    data_shepherds = np.zeros(
-        (shepherd.shape[0], shepherd.shape[1], ITERATIONS), float
-    )
-    data_max_agents_indices = np.zeros((N_SHEPHERD, ITERATIONS), int)
     final_tick = ITERATIONS
     # continue the sheep data with shepherd
     for tick in range(ITERATIONS):
         # start evolve function
-        agents_update, shepherd_update, max_agents_indices = evolve(
+        agents_update, shepherd_update, _ = evolve(
             agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE
         )
         # update data
         agents = agents_update
         shepherd = shepherd_update
-        # save data
-        data_agents[:, :, tick] = agents
-        data_shepherds[:, :, tick] = shepherd
-        data_max_agents_indices[:, tick] = (
-            max_agents_indices  # only two dimension
-        )
         # print(tick)
         # stop program if all the sheep are in the "staying" mode;
         if sum(agents[:, AGENT_STATE]) == N_SHEEP:  # finish
@@ -191,18 +178,12 @@ def run_morph(rep):
             np.mean(agents[:, AGENT_X]),
             np.mean(agents[:, AGENT_Y]),
         )
-        agents, shepherds, max_agents_indices = evolve(
-            agents, shepherds, *center, TARGET_SIZE
-        )
+        agents, shepherds, _ = evolve(agents, shepherds, *center, TARGET_SIZE)
     # prepare the shepherds and record data
     shepherds = initiate_shepherds(N_SHEPHERD, N_SHEEP, L3)
-    data_agents = np.zeros(
-        (agents.shape[0], agents.shape[1], ITERATIONS), float
-    )
-    data_shepherds = np.zeros(
-        (shepherds.shape[0], shepherds.shape[1], ITERATIONS), float
-    )
-    data_max_agents_indices = np.zeros((N_SHEPHERD, ITERATIONS), int)
+    frames = ITERATIONS if DRAW else 0  # only the drawing reads them
+    data_agents = np.zeros((*agents.shape, frames), float)
+    data_shepherds = np.zeros((*shepherds.shape, frames), float)
     final_tick = ITERATIONS
     # continue the sheep data with shepherds
     success: bool = False  # whether the simulation was successful
@@ -216,15 +197,11 @@ def run_morph(rep):
             np.mean(agents[:, AGENT_Y]),
         )
         # start evolve function
-        agents, shepherds, max_agents_indices = evolve(
-            agents, shepherds, *center, l2
-        )
-        # save data
-        data_agents[:, :, tick] = agents
-        data_shepherds[:, :, tick] = shepherds
-        data_max_agents_indices[:, tick] = (
-            max_agents_indices  # only two dimension
-        )
+        agents, shepherds, _ = evolve(agents, shepherds, *center, l2)
+        if DRAW:
+            # save data
+            data_agents[:, :, tick] = agents
+            data_shepherds[:, :, tick] = shepherds
         # print(tick)
         # stop program if all the sheep are within L2 of the center of mass.
         if np.all(
