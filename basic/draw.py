@@ -1,4 +1,3 @@
-import numba as nb
 import numpy as np
 from scipy.spatial import ConvexHull
 import matplotlib.pyplot as plt
@@ -22,23 +21,7 @@ from basic.columns import (
     SHEPHERD_POINT_Y,
     SHEPHERD_COLLECT_AGENT,
 )
-
-
-@nb.jit(nopython=True)
-def calculate_mass_center(agents):
-    sum_x = 0
-    sum_y = 0
-    n = 0
-    for index in range(agents.shape[0]):
-        # agent state: staying -> 1; moving -> 0;
-        if agents[index][AGENT_STATE] == 0:
-            n = n + 1
-            sum_x = sum_x + agents[index][AGENT_X]
-            sum_y = sum_y + agents[index][AGENT_Y]
-    if n != 0:
-        sum_x = sum_x / n
-        sum_y = sum_y / n
-    return sum_x, sum_y
+from basic.interaction import calculate_mass_center
 
 
 def draw_network(swarm):
@@ -58,7 +41,6 @@ def draw_network(swarm):
     return
 
 
-# @nb.jit(nopython=True)
 def draw_single(
     swarm,
     shepherd,
@@ -138,7 +120,7 @@ def draw_single(
         )
 
     # draw center of mass
-    center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
+    _, center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
     plt.plot(center_of_mass_x, center_of_mass_y, "r*", markersize=5)
 
     # Plots the agent being collected.
@@ -383,7 +365,7 @@ def plot_snapshot(
             color="cyan",
         )
 
-    center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
+    _, center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
 
     plt.plot(center_of_mass_x, center_of_mass_y, "r*", markersize=5)
     plt.plot(Target_place_x, Target_place_y, "b*")
