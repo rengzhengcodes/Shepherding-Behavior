@@ -639,7 +639,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     Angle_Threshold_Collection = shepherd[0][
         SHEPHERD_COLLECT_ANGLE
     ]  # HALF FOV threshold for collect mode;
-    K_attraction_target = 0.01  # shepherd[0][18]  # K_attraction_target   0.01
 
     match MODE:
         case 0 | 1:
@@ -736,7 +735,7 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     target_place_y,
                 )
 
-        # drive_mode: attract by the mass center and the target, repulsion from other shepherd;
+        # drive_mode: attract by the mass center, repulsion from other shepherd;
         if shepherd[shepherd_index][SHEPHERD_STATE] == 1.0:
             current_drive_agent_id = int(
                 shepherd[shepherd_index][SHEPHERD_DRIVE_AGENT]
@@ -789,17 +788,8 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                         target_place_y,
                     )
 
-            # calculate the attraction force from the target;
-            distance_shepherd_target, angle_shepherd_target = (
-                get_relative_distance_angle(
-                    target_place_x, target_place_y, shepherd_x, shepherd_y
-                )
-            )
-            # f_att_target_x = np.cos(angle_shepherd_target) * distance_shepherd_target * K_attraction_target
-            # f_att_target_y = np.sin(angle_shepherd_target) * distance_shepherd_target * K_attraction_target
-
-            F_x = drive_force_x + f_x_other_shepherd  # + f_att_target_x
-            F_y = drive_force_y + f_y_other_shepherd  # + f_att_target_y
+            F_x = drive_force_x + f_x_other_shepherd
+            F_y = drive_force_y + f_y_other_shepherd
             # print("f_x_other_shepherd:", f_x_other_shepherd)
 
             shepherd[shepherd_index][SHEPHERD_POINT_X] = drive_point_x
