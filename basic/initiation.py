@@ -145,7 +145,7 @@ def initiate_shepherds(N_shepherd, agent_num, L3):
     )  # HALF FOV threshold for collect mode;
     shepherd_swarm[:, SHEPHERD_DRIVE_ANGLE] = (
         np.pi / 3
-    )  # Relative FOV threshold for drive mode;   # K_attraction_target   0.01
+    )  # Relative FOV threshold for drive mode;
     shepherd_swarm[:, SHEPHERD_L3] = (
         L3  # L3: distance to avoid other shepherd #10 ((np.sqrt(agent_num))*7.5)/3/(N_shepherd+1)
     )
