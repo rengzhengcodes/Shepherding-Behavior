@@ -68,45 +68,15 @@ def reflect_angle(angle):  # [-2pi, 2pi]
 
 
 @nb.jit(nopython=True)
-def get_attraction_force(agents):
-    num_att = np.zeros(agents.shape[0])
-    f_attraction_x = np.zeros(agents.shape[0])
-    f_attraction_y = np.zeros(agents.shape[0])
-    for agent_index in range(agents.shape[0]):
-        neighbor_num = 0
-        r_x = 0
-        r_y = 0
-        x_i = agents[agent_index][AGENT_X]
-        y_i = agents[agent_index][AGENT_Y]
-        for neighbor_index in range(agents.shape[0]):
-            if (
-                agent_index != neighbor_index
-            ):  # and (map_att[agent_index, neighbor_index] == 1)
-                x_j = agents[neighbor_index][AGENT_X]
-                y_j = agents[neighbor_index][AGENT_Y]
-                distance = np.sqrt((x_i - x_j) ** 2 + (y_i - y_j) ** 2)
-                if (distance >= agents[0][AGENT_REPULSION_DISTANCE]) and (
-                    distance <= agents[0][AGENT_ATTRACTION_DISTANCE]
-                ):
-                    neighbor_num = neighbor_num + 1
-                    r_x = r_x + (x_j - x_i) / distance  # unit vector
-                    r_y = r_y + (y_j - y_i) / distance  # unit vector
-        num_att[agent_index] = neighbor_num
-        f_attraction_x[agent_index] = r_x
-        f_attraction_y[agent_index] = r_y
-
-    return num_att, f_attraction_x, f_attraction_y
-
-
-@nb.jit(nopython=True)
-def get_repulsion_force(agents):
+def get_agent_forces(agents):
+    # Sums of unit vectors: away from each sheep within the repulsion
+    # distance, towards each sheep between that and the attraction distance.
     num_avoid = np.zeros(agents.shape[0])
     f_avoid_x = np.zeros(agents.shape[0])
     f_avoid_y = np.zeros(agents.shape[0])
+    f_attraction_x = np.zeros(agents.shape[0])
+    f_attraction_y = np.zeros(agents.shape[0])
     for agent_index in range(agents.shape[0]):
-        neighbor_num = 0
-        r_x = 0
-        r_y = 0
         x_i = agents[agent_index][AGENT_X]
         y_i = agents[agent_index][AGENT_Y]
         for neighbor_index in range(agents.shape[0]):
@@ -114,17 +84,18 @@ def get_repulsion_force(agents):
                 x_j = agents[neighbor_index][AGENT_X]
                 y_j = agents[neighbor_index][AGENT_Y]
                 distance = np.sqrt((x_i - x_j) ** 2 + (y_i - y_j) ** 2)
-                if (
-                    distance <= agents[0][AGENT_REPULSION_DISTANCE]
-                ):  # R_repulsion
-                    neighbor_num = neighbor_num + 1
-                    r_x = r_x + (x_i - x_j) / distance  # unit vector
-                    r_y = r_y + (y_i - y_j) / distance  # unit vector
-        num_avoid[agent_index] = neighbor_num
-        f_avoid_x[agent_index] = r_x
-        f_avoid_y[agent_index] = r_y
+                if distance <= agents[0][AGENT_REPULSION_DISTANCE]:
+                    num_avoid[agent_index] += 1
+                    f_avoid_x[agent_index] += (x_i - x_j) / distance
+                    f_avoid_y[agent_index] += (y_i - y_j) / distance
+                # Not elif: a sheep at the repulsion distance counts for both.
+                if (distance >= agents[0][AGENT_REPULSION_DISTANCE]) and (
+                    distance <= agents[0][AGENT_ATTRACTION_DISTANCE]
+                ):
+                    f_attraction_x[agent_index] += (x_j - x_i) / distance
+                    f_attraction_y[agent_index] += (y_j - y_i) / distance
 
-    return num_avoid, f_avoid_x, f_avoid_y
+    return num_avoid, f_avoid_x, f_avoid_y, f_attraction_x, f_attraction_y
 
 
 @nb.jit(nopython=True)
@@ -188,10 +159,10 @@ def update(agents, shepherd, target_x, target_y):
     tick_time = agents[0][AGENT_TICK_TIME]  # tick_time
     max_turning_angle = agents[0][AGENT_MAX_TURNING_RATE]  # np.pi*2/3
 
-    # calculate agent-agent repulsion force
-    num_avoid, f_avoid_x, f_avoid_y = get_repulsion_force(agents)
-    # calculate agent-agent attraction force
-    num_att, f_attraction_x, f_attraction_y = get_attraction_force(agents)
+    # calculate agent-agent repulsion and attraction forces
+    num_avoid, f_avoid_x, f_avoid_y, f_attraction_x, f_attraction_y = (
+        get_agent_forces(agents)
+    )
     # calculate agent-shepherd repulsion force
     num_shepherd_avoid, f_shepherd_force_x, f_shepherd_force_y = (
         get_shepherd_force(agents, shepherd)
