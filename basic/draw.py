@@ -187,25 +187,16 @@ def draw_single(
                 lw=2,
                 fill=False,
             )
-    if MODE == 3:
-        # Manually calculates entire hull.
-        moving_swarm = swarm[swarm[:, AGENT_STATE] == 0]
-        if moving_swarm.shape[0] > 2:
-            hull = ConvexHull(moving_swarm[:, AGENT_X : AGENT_Y + 1]).vertices
+    if MODE in (3, 4):
+        # MODE 3 outlines the hull of the moving sheep, MODE 4 of each flock.
+        if MODE == 3:
+            flocks = [swarm[swarm[:, AGENT_STATE] == 0]]
         else:
-            hull = np.arange(moving_swarm.shape[0])
-        plt.fill(
-            moving_swarm[hull, AGENT_X],
-            moving_swarm[hull, AGENT_Y],
-            color="g",
-            linestyle=":",
-            lw=2,
-            fill=False,
-        )
-    if MODE == 4:
-        # Goes through each flock and plots the hull.
-        for i in range(1, int(np.max(swarm[:, AGENT_FLOCK])) + 1):
-            flock = swarm[swarm[:, AGENT_FLOCK] == i]
+            flocks = [
+                swarm[swarm[:, AGENT_FLOCK] == i]
+                for i in range(1, int(np.max(swarm[:, AGENT_FLOCK])) + 1)
+            ]
+        for flock in flocks:
             if flock.shape[0] > 2:
                 hull = ConvexHull(flock[:, AGENT_X : AGENT_Y + 1]).vertices
             else:
@@ -218,7 +209,7 @@ def draw_single(
                 lw=2,
                 fill=False,
             )
-    if MODE in (3, 4):
+
         # Draw the direct line between shepherd and agent it can see.
         for i in range(N_shepherd):
             relevant_swarm = swarm[
