@@ -74,28 +74,17 @@ def draw_single(
     N = swarm.shape[0]
     Agent_size = swarm[0][AGENT_SIZE]
     for index in range(N):
-        if swarm[index, AGENT_STATE] == 1:  # staying state radius=2.5
-            circles = plt.Circle(
-                (swarm[index, AGENT_X], swarm[index, AGENT_Y]),
-                radius=Agent_size,
-                facecolor="none",
-                edgecolor="b",
-                alpha=0.8,
-                lw=0.5,
-            )
-        else:  # moving state radius=2.5
-            # Determines edge color based on if the sheep is in the hull or not.
-            facecolor = "g" if swarm[index, AGENT_HULL_ORDER] != 0 else "none"
-            circles = plt.Circle(
-                (swarm[index, AGENT_X], swarm[index, AGENT_Y]),
-                radius=Agent_size,
-                facecolor=facecolor,
-                edgecolor="g",
-                alpha=0.8,
-                lw=0.5,
-            )
-            # if index == 0:
-            #     plt.text(swarm[index, 0] * 1.05, swarm[index, 1] * 1.05, "agent_0", fontsize = 10)
+        staying = swarm[index, AGENT_STATE] == 1
+        # Staying: blue ring. Moving: green, filled if AGENT_HULL_ORDER is set.
+        filled = not staying and swarm[index, AGENT_HULL_ORDER] != 0
+        circles = plt.Circle(
+            (swarm[index, AGENT_X], swarm[index, AGENT_Y]),
+            radius=Agent_size,
+            facecolor="g" if filled else "none",
+            edgecolor="b" if staying else "g",
+            alpha=0.8,
+            lw=0.5,
+        )
         plt.gca().add_patch(circles)
     plt.quiver(
         swarm[:, AGENT_X],
