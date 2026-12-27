@@ -6,12 +6,9 @@ from basic.columns import (
     AGENT_Y,
     AGENT_ANGLE,
     AGENT_REPULSION_DISTANCE,
-    AGENT_ALIGNMENT_DISTANCE,
     AGENT_ATTRACTION_DISTANCE,
     AGENT_V0,
     AGENT_SIZE,
-    AGENT_UNUSED_8,
-    AGENT_UNUSED_9,
     AGENT_K_REPULSION_AGENT,
     AGENT_K_ATTRACTION,
     AGENT_K_REPULSION_SHEPHERD,
@@ -23,10 +20,6 @@ from basic.columns import (
     AGENT_MAX_TURNING_RATE,
     AGENT_FOV,
     AGENT_TARGET_SIZE,
-    AGENT_STATE,
-    AGENT_HULL_ORDER,
-    AGENT_SEEN_BY,
-    AGENT_FLOCK,
     AGENT_COLUMNS,
     SHEPHERD_X,
     SHEPHERD_Y,
@@ -42,13 +35,9 @@ from basic.columns import (
     SHEPHERD_MAX_TURNING_RATE,
     SHEPHERD_L2,
     SHEPHERD_STATE,
-    SHEPHERD_POINT_X,
-    SHEPHERD_POINT_Y,
-    SHEPHERD_COLLECT_AGENT,
     SHEPHERD_COLLECT_ANGLE,
     SHEPHERD_DRIVE_ANGLE,
     SHEPHERD_L3,
-    SHEPHERD_DRIVE_AGENT,
     SHEPHERD_DRIVE_SAFE_DISTANCE,
     SHEPHERD_COLUMNS,
 )
@@ -66,12 +55,9 @@ def initiate(N_sheep, N_shepherd, space_x, space_y, Target_size):
     swarm[:, AGENT_REPULSION_DISTANCE] = (
         10  # repulsion_distance 10  #12.5  #10 #7 #6.5 #7.5
     )
-    swarm[:, AGENT_ALIGNMENT_DISTANCE] = 0  # alignment_distance no use
     swarm[:, AGENT_ATTRACTION_DISTANCE] = 25  # attraction_distance #25  #30
     swarm[:, AGENT_V0] = 0.75  # 1!!!! # v0 # 0.4 # 0.1 # 1 # 1.5
     swarm[:, AGENT_SIZE] = 5  # agent_size # 2.5
-    swarm[:, AGENT_UNUSED_8] = 0
-    swarm[:, AGENT_UNUSED_9] = 0
     swarm[:, AGENT_K_REPULSION_AGENT] = 2  # K_repulsion_agent  0.4 1 0.6 1 #2
     swarm[:, AGENT_K_ATTRACTION] = (
         0.8  # 0.8 ##!!!!!!! # K_attraction  0.04 0.08 0.7 0.6 #0.8
@@ -87,14 +73,6 @@ def initiate(N_sheep, N_shepherd, space_x, space_y, Target_size):
     swarm[:, AGENT_MAX_TURNING_RATE] = np.pi * 2 / 3  # maximum turning rate
     swarm[:, AGENT_FOV] = np.pi  # FOV field of view np.pi * 4 / 3  #240 degree
     swarm[:, AGENT_TARGET_SIZE] = Target_size
-    swarm[:, AGENT_STATE] = 0.0  ### agent state: moving -> 0; staying -> 1.
-    swarm[:, AGENT_HULL_ORDER] = (
-        0.0  ### hull membership: hull -> 1+ designating CCW order; non-hull -> 0.
-    )
-    swarm[:, AGENT_SEEN_BY] = (
-        0.0  ### Tracks which shepherd sees the agent using little endian binary encoding. 1 if shepherd sees agent, 0 otherwise.
-    )
-    swarm[:, AGENT_FLOCK] = 0.0  ### Tracks which flock the sheep is in.
 
     return swarm
 
@@ -137,9 +115,6 @@ def initiate_shepherds(N_shepherd, agent_num, L3):
     shepherd_swarm[:, SHEPHERD_STATE] = (
         1.0  # shepherd state: 1.0 --> drive_mode = true
     )
-    shepherd_swarm[:, SHEPHERD_POINT_X] = 0  # collect_x/drive_x
-    shepherd_swarm[:, SHEPHERD_POINT_Y] = 0  # collect_y/drive_y
-    shepherd_swarm[:, SHEPHERD_COLLECT_AGENT] = 0  # collect_agent_index
     shepherd_swarm[:, SHEPHERD_COLLECT_ANGLE] = (
         np.pi / 2
     )  # HALF FOV threshold for collect mode;
@@ -148,9 +123,6 @@ def initiate_shepherds(N_shepherd, agent_num, L3):
     )  # Relative FOV threshold for drive mode;
     shepherd_swarm[:, SHEPHERD_L3] = (
         L3  # L3: distance to avoid other shepherd #10 ((np.sqrt(agent_num))*7.5)/3/(N_shepherd+1)
-    )
-    shepherd_swarm[:, SHEPHERD_DRIVE_AGENT] = (
-        0  # drive_agent_id: max_agent_index
     )
     shepherd_swarm[:, SHEPHERD_DRIVE_SAFE_DISTANCE] = (
         15  # drive mode: safe distance from agent
