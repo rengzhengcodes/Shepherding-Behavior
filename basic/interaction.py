@@ -736,7 +736,8 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     )  # record the furthest agent index
 
     # Nothing is moving, so there is nothing to herd. Simulation should end here in the target condition.
-    if np.count_nonzero(agents[:, AGENT_STATE] == 0) == 0:
+    num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
+    if num_agents_moving == 0:
         return shepherd, max_agents_indexes
 
     l0 = shepherd[0][SHEPHERD_L0]
@@ -756,8 +757,8 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     match MODE:
         case 0 | 1:
             # first get the position of the center of the mass
-            num_agents_moving, center_of_mass_x, center_of_mass_y = (
-                calculate_mass_center(agents)
+            _, center_of_mass_x, center_of_mass_y = calculate_mass_center(
+                agents
             )
         case 2:
             # Reset hull status.
@@ -778,43 +779,25 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             # Sets the hull items in their CCW order.
             agents[hull, AGENT_HULL_ORDER] = np.arange(1, hull.shape[0] + 1)
 
-            # Finds the center of the hull.
-            num_agents_moving, center_of_hull_x, center_of_hull_y = (
-                np.count_nonzero(agents[:, AGENT_STATE] == 0),
-                np.mean(agents[hull, AGENT_X]),
-                np.mean(agents[hull, AGENT_Y]),
-            )
-            # Proxy for code concision later.
-            center_of_mass_x, center_of_mass_y = (
-                center_of_hull_x,
-                center_of_hull_y,
-            )
-        case 3:
+            # The center of the hull stands in for the center of mass.
+            center_of_mass_x = np.mean(agents[hull, AGENT_X])
+            center_of_mass_y = np.mean(agents[hull, AGENT_Y])
+        case 3 | 4:
             # Reset hull status.
             agents[:, AGENT_HULL_ORDER] = 0
             # Resets who is visible to the shepherd, must be done outside of loop
             # or else each shepherd erases information for all other shepherds in this
             # call of herd.
             agents[:, AGENT_SEEN_BY] = 0.0
-            # Sets the number of moving agents.
-            num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
-        case 4:
-            # Reset hull status.
-            agents[:, AGENT_HULL_ORDER] = 0
-            # Resets who is visible to the shepherd, must be done outside of loop
-            # or else each shepherd erases information for all other shepherds in this
-            # call of herd.
-            agents[:, AGENT_SEEN_BY] = 0.0
-            # Sets the number of moving agents.
-            num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
-            # Resets the flock membership.
-            identify_flocks(
-                agents,
-                max(
-                    agents[0][AGENT_REPULSION_DISTANCE],
-                    agents[0][AGENT_ATTRACTION_DISTANCE],
-                ),
-            )
+            if MODE == 4:
+                # Resets the flock membership.
+                identify_flocks(
+                    agents,
+                    max(
+                        agents[0][AGENT_REPULSION_DISTANCE],
+                        agents[0][AGENT_ATTRACTION_DISTANCE],
+                    ),
+                )
         case _:
             raise NotImplementedError(
                 f"Mode {MODE} does not have pre-processing implemented."
