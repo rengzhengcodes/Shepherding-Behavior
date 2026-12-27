@@ -216,7 +216,7 @@ def draw_single(
         # Manually calculates entire hull.
         moving_swarm = swarm[swarm[:, AGENT_STATE] == 0]
         if moving_swarm.shape[0] > 2:
-            hull = ConvexHull(moving_swarm[:, : AGENT_Y + 1]).vertices
+            hull = ConvexHull(moving_swarm[:, AGENT_X : AGENT_Y + 1]).vertices
         else:
             hull = np.arange(moving_swarm.shape[0])
         plt.fill(
@@ -259,7 +259,7 @@ def draw_single(
         for i in range(1, int(np.max(swarm[:, AGENT_FLOCK])) + 1):
             flock = swarm[swarm[:, AGENT_FLOCK] == i]
             if flock.shape[0] > 2:
-                hull = ConvexHull(flock[:, : AGENT_Y + 1]).vertices
+                hull = ConvexHull(flock[:, AGENT_X : AGENT_Y + 1]).vertices
             else:
                 hull = np.arange(flock.shape[0])
             plt.fill(

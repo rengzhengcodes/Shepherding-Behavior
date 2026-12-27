@@ -409,7 +409,10 @@ def drive_the_herd_using_visible_convex_hull(
     # Calculate the convex hull of the flock not staying.
     roaming_agents = agents[agents[:, AGENT_STATE] == 0]
     sheperd_and_sheep_coordinates = np.concatenate(
-        (np.array([[shepherd_x, shepherd_y]]), roaming_agents[:, : AGENT_Y + 1])
+        (
+            np.array([[shepherd_x, shepherd_y]]),
+            roaming_agents[:, AGENT_X : AGENT_Y + 1],
+        )
     )
 
     with nb.objmode(visible_hull="int64[:]"):
@@ -756,7 +759,9 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     hull = np.where(agents[:, AGENT_STATE] == 0)[0]
                 else:
                     hull = ConvexHull(
-                        agents[agents[:, AGENT_STATE] == 0, : AGENT_Y + 1]
+                        agents[
+                            agents[:, AGENT_STATE] == 0, AGENT_X : AGENT_Y + 1
+                        ]
                     ).vertices
                     # Returns it back to the original indices.
                     hull = np.where(agents[:, AGENT_STATE] == 0)[0][hull]
