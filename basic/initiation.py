@@ -58,16 +58,10 @@ from basic.columns import (
 def initiate(N_sheep, N_shepherd, space_x, space_y, Target_size):
 
     swarm = np.zeros(shape=(N_sheep, AGENT_COLUMNS), dtype="float64")
-    swarm[:, AGENT_X] = (
-        np.random.uniform(-space_x, space_x, N_sheep)
-        if MORPHOLOGY
-        else np.random.uniform(50, space_x, N_sheep)
-    )
-    swarm[:, AGENT_Y] = (
-        np.random.uniform(-space_y, space_y, N_sheep)
-        if MORPHOLOGY
-        else np.random.uniform(50, space_y, N_sheep)
-    )
+    low_x = -space_x if MORPHOLOGY else 50
+    low_y = -space_y if MORPHOLOGY else 50
+    swarm[:, AGENT_X] = np.random.uniform(low_x, space_x, N_sheep)
+    swarm[:, AGENT_Y] = np.random.uniform(low_y, space_y, N_sheep)
     swarm[:, AGENT_ANGLE] = np.random.uniform(-np.pi, np.pi, N_sheep)
     swarm[:, AGENT_REPULSION_DISTANCE] = (
         10  # repulsion_distance 10  #12.5  #10 #7 #6.5 #7.5
