@@ -36,7 +36,6 @@ from basic.columns import (
     SHEPHERD_BETA,
     SHEPHERD_DR,
     SHEPHERD_TICK_TIME,
-    SHEPHERD_MAX_TURNING_RATE,
     SHEPHERD_STATE,
     SHEPHERD_POINT_X,
     SHEPHERD_POINT_Y,
@@ -630,7 +629,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     beta = shepherd[0][SHEPHERD_BETA]  # turning rate
     Dr = shepherd[0][SHEPHERD_DR]
     tick_time = shepherd[0][SHEPHERD_TICK_TIME]
-    max_turning_rate = shepherd[0][SHEPHERD_MAX_TURNING_RATE]
     Angle_Threshold_Collection = shepherd[0][
         SHEPHERD_COLLECT_ANGLE
     ]  # HALF FOV threshold for collect mode;
@@ -797,7 +795,7 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             match MODE:
                 case 0 | 1 | 2:
                     # Case 2 degenerates to this due to furthest agents needing to be an extreme point.
-                    max_agent_index, r_agent, max_angle_target_to_agent = (
+                    max_agent_index, _, max_angle_target_to_agent = (
                         get_furthest_agent(
                             agents,
                             shepherd_x,
@@ -808,7 +806,7 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     )
 
                 case 3 | 4:
-                    max_agent_index, r_agent, max_angle_target_to_agent = (
+                    max_agent_index, _, max_angle_target_to_agent = (
                         get_furthest_agent(
                             agents[visible_hull],
                             shepherd_x,
@@ -831,10 +829,8 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     agent_x = agents[int(max_agent_index)][AGENT_X]
                     agent_y = agents[int(max_agent_index)][AGENT_Y]
                     max_agents_indexes[shepherd_index] = int(max_agent_index)
-                    distance_agent_mass, angle_agent_mass = (
-                        get_relative_distance_angle(
-                            agent_x, agent_y, center_of_mass_x, center_of_mass_y
-                        )
+                    distance_agent_mass, _ = get_relative_distance_angle(
+                        agent_x, agent_y, center_of_mass_x, center_of_mass_y
                     )
                     strays = distance_agent_mass > d_furthest
 
@@ -897,7 +893,7 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                 SHEPHERD_POINT_Y
             ] = collect_point_y  # collect_y
 
-            distance_agent_mass, angle_agent_mass = get_relative_distance_angle(
+            distance_agent_mass, _ = get_relative_distance_angle(
                 collect_point_x,
                 collect_point_y,
                 center_of_mass_x,
