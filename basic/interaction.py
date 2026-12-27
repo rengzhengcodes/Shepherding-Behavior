@@ -633,16 +633,7 @@ def keep_distance_from_other_shepherd(shepherd):
 def herd(agents, shepherd, target_place_x, target_place_y):
     max_agents_indexes = np.zeros(shepherd.shape[0])  # record the furthest agent index
 
-    # Nothing is moving, so there is nothing to herd: with an empty roaming set
-    # there is no center of mass, no convex hull and no furthest agent to speak
-    # of.  Modes 3 and 4 would take argmax over the empty visible hull and die
-    # with "attempt to get argmax of an empty sequence"; mode 2 would average an
-    # empty hull and send the shepherds to nan; modes 0 and 1 would keep
-    # steering them around a center of mass reported as (0, 0).
-    # Leave the shepherds untouched for this tick instead.  In the target
-    # experiment this state is the success condition, so the caller stops here
-    # anyway; it is only reachable when the flock is already inside the target
-    # circle before the shepherds are introduced.
+    # Nothing is moving, so there is nothing to herd. Simulation should end here in the target condition.
     if np.count_nonzero(agents[:, 21] == 0) == 0:
         return shepherd, max_agents_indexes
 
