@@ -1051,35 +1051,18 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     angle_difference_agent_mass = collect_the_herd_using_vision(
                         collect_agent_id, agents, shepherd_x, shepherd_y
                     )
-                    if (angle_difference_agent_mass <= np.pi / 3) or (
-                        agents[
-                            int(
-                                shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT]
-                            )
-                        ][AGENT_STATE]
-                        == 1.0
-                    ):
-                        shepherd[shepherd_index][
-                            SHEPHERD_STATE
-                        ] = 1.0  # drive_mode_true
+                    close = angle_difference_agent_mass <= np.pi / 3
                 case 0 | 2 | 3 | 4:
                     # if the agent is closer enough to the center or the agents are staying inside the circle;
-                    if (
-                        distance_agent_mass <= d_furthest
-                        or agents[
-                            int(
-                                shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT]
-                            )
-                        ][AGENT_STATE]
-                        == 1.0
-                    ):
-                        shepherd[shepherd_index][
-                            SHEPHERD_STATE
-                        ] = 1.0  # drive_mode_true
+                    close = distance_agent_mass <= d_furthest
                 case _:
                     raise NotImplementedError(
                         f"Mode {MODE} does not have a way to exit collect mode."
                     )
+            if close or agents[int(collect_agent_id)][AGENT_STATE] == 1.0:
+                shepherd[shepherd_index][
+                    SHEPHERD_STATE
+                ] = 1.0  # drive_mode_true
 
         # calculate the linear speed and angular speed;
         v_dot = F_x * np.cos(shepherd_angle) + F_y * np.sin(
