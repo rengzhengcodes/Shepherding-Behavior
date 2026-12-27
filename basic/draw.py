@@ -125,53 +125,29 @@ def draw_single(
             [shepherd[i][SHEPHERD_POINT_Y], shepherd[i][SHEPHERD_Y]],
             color="cyan",
         )
-        shepherd_state = shepherd[i][SHEPHERD_STATE]
-        if shepherd_state == 1:  # drive mode
-            plt.plot(
-                shepherd[i, SHEPHERD_X],
-                shepherd[i, SHEPHERD_Y],
-                marker="o",
-                color="r",
-                markersize=Agent_size,
-                alpha=0.2,
-            )
-            plt.quiver(
-                shepherd[i, SHEPHERD_X],
-                shepherd[i, SHEPHERD_Y],
-                np.cos(shepherd[i, SHEPHERD_ANGLE]),
-                np.sin(shepherd[i, SHEPHERD_ANGLE]),
-                headwidth=3,
-                headlength=3,
-                headaxislength=3.5,
-                minshaft=4,
-                minlength=1,
-                color="r",
-                scale_units="inches",
-                scale=10,
-            )
-        else:
-            plt.plot(
-                shepherd[i, SHEPHERD_X],
-                shepherd[i, SHEPHERD_Y],
-                marker="o",
-                color="b",
-                markersize=Agent_size,
-                alpha=0.2,
-            )
-            plt.quiver(
-                shepherd[i, SHEPHERD_X],
-                shepherd[i, SHEPHERD_Y],
-                np.cos(shepherd[i, SHEPHERD_ANGLE]),
-                np.sin(shepherd[i, SHEPHERD_ANGLE]),
-                headwidth=3,
-                headlength=3,
-                headaxislength=3.5,
-                minshaft=4,
-                minlength=1,
-                color="r",
-                scale_units="inches",
-                scale=10,
-            )
+        # Dot: red while driving, blue while collecting. Arrow: always red.
+        plt.plot(
+            shepherd[i, SHEPHERD_X],
+            shepherd[i, SHEPHERD_Y],
+            marker="o",
+            color="r" if shepherd[i][SHEPHERD_STATE] == 1 else "b",
+            markersize=Agent_size,
+            alpha=0.2,
+        )
+        plt.quiver(
+            shepherd[i, SHEPHERD_X],
+            shepherd[i, SHEPHERD_Y],
+            np.cos(shepherd[i, SHEPHERD_ANGLE]),
+            np.sin(shepherd[i, SHEPHERD_ANGLE]),
+            headwidth=3,
+            headlength=3,
+            headaxislength=3.5,
+            minshaft=4,
+            minlength=1,
+            color="r",
+            scale_units="inches",
+            scale=10,
+        )
 
     # draw center of mass
     center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
