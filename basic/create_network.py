@@ -2,6 +2,10 @@ import numba as nb
 import numpy as np
 import matplotlib.pyplot as plt
 import math
+from basic.columns import (
+    AGENT_X,
+    AGENT_Y,
+)
 
 
 @nb.jit(nopython=True)
@@ -25,10 +29,10 @@ def create_distance_matrix(agents):
         for neighbor_index in range(num_agents):
             if agent_index != neighbor_index:
                 r_ij, theta_ij = get_relative_distance_angle(
-                    agents[agent_index][0],
-                    agents[agent_index][1],
-                    agents[neighbor_index][0],
-                    agents[neighbor_index][1],
+                    agents[agent_index][AGENT_X],
+                    agents[agent_index][AGENT_Y],
+                    agents[neighbor_index][AGENT_X],
+                    agents[neighbor_index][AGENT_Y],
                 )
                 distance_matrix[agent_index][neighbor_index] = r_ij
             else:

@@ -22,6 +22,11 @@ from basic.draw import draw_dynamic
 from basic.results import RunResult
 
 from basic import MODE, MORPHOLOGY
+from basic.columns import (
+    AGENT_X,
+    AGENT_Y,
+    AGENT_STATE,
+)
 
 THREADS = -1
 DRAW = False
@@ -153,7 +158,7 @@ def run_target(rep):
         )
         # print(tick)
         # stop program if all the sheep are in the "staying" mode;
-        if sum(agents[:, 21]) == N_SHEEP:  # finish
+        if sum(agents[:, AGENT_STATE]) == N_SHEEP:  # finish
             final_tick = tick
             break
 
@@ -165,7 +170,7 @@ def run_target(rep):
         target_size=TARGET_SIZE,
         rep=rep,
         final_tick=final_tick,
-        success=bool(np.all(agents[:, 21] == 1)),
+        success=bool(np.all(agents[:, AGENT_STATE] == 1)),
     )
 
 
@@ -183,8 +188,8 @@ def run_morph(rep):
     for tick in range(TICK):
         # Defines the target as the global center of mass.
         center: tuple[float, float] = (
-            np.mean(agents[:, 0]),
-            np.mean(agents[:, 1]),
+            np.mean(agents[:, AGENT_X]),
+            np.mean(agents[:, AGENT_Y]),
         )
         agents, shepherds, max_agents_indices = evolve(
             agents, shepherds, *center, TARGET_SIZE
@@ -207,8 +212,8 @@ def run_morph(rep):
     for tick in range(ITERATIONS):
         # Defines the target as the global center of mass.
         center: tuple[float, float] = (
-            np.mean(agents[:, 0]),
-            np.mean(agents[:, 1]),
+            np.mean(agents[:, AGENT_X]),
+            np.mean(agents[:, AGENT_Y]),
         )
         # start evolve function
         agents, shepherds, max_agents_indices = evolve(
@@ -224,8 +229,8 @@ def run_morph(rep):
         # stop program if all the sheep are within L2 of the center of mass.
         if np.all(
             np.sqrt(
-                (agents[:, 0] - center[0]) ** 2
-                + (agents[:, 1] - center[1]) ** 2
+                (agents[:, AGENT_X] - center[0]) ** 2
+                + (agents[:, AGENT_Y] - center[1]) ** 2
             )
             < l2
         ):  # finish

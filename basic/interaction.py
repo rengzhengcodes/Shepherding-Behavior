@@ -8,6 +8,42 @@ from basic.vision_functions import (
     collect_the_herd_using_vision,
 )
 from . import MODE, MORPHOLOGY
+from basic.columns import (
+    AGENT_X,
+    AGENT_Y,
+    AGENT_ANGLE,
+    AGENT_REPULSION_DISTANCE,
+    AGENT_ATTRACTION_DISTANCE,
+    AGENT_V0,
+    AGENT_K_REPULSION_AGENT,
+    AGENT_K_ATTRACTION,
+    AGENT_K_REPULSION_SHEPHERD,
+    AGENT_K_DR,
+    AGENT_TICK_TIME,
+    AGENT_SAFE_DISTANCE,
+    AGENT_MAX_TURNING_RATE,
+    AGENT_STATE,
+    AGENT_HULL_ORDER,
+    AGENT_SEEN_BY,
+    AGENT_FLOCK,
+    SHEPHERD_X,
+    SHEPHERD_Y,
+    SHEPHERD_ANGLE,
+    SHEPHERD_L0,
+    SHEPHERD_V0,
+    SHEPHERD_ALPHA,
+    SHEPHERD_BETA,
+    SHEPHERD_DR,
+    SHEPHERD_TICK_TIME,
+    SHEPHERD_MAX_TURNING_RATE,
+    SHEPHERD_STATE,
+    SHEPHERD_POINT_X,
+    SHEPHERD_POINT_Y,
+    SHEPHERD_COLLECT_AGENT,
+    SHEPHERD_COLLECT_ANGLE,
+    SHEPHERD_L3,
+    SHEPHERD_DRIVE_AGENT,
+)
 
 
 @nb.jit(nopython=True)
@@ -39,16 +75,18 @@ def get_attraction_force(agents):
         neighbor_num = 0
         r_x = 0
         r_y = 0
-        x_i = agents[agent_index][0]
-        y_i = agents[agent_index][1]
+        x_i = agents[agent_index][AGENT_X]
+        y_i = agents[agent_index][AGENT_Y]
         for neighbor_index in range(agents.shape[0]):
             if (
                 agent_index != neighbor_index
             ):  # and (map_att[agent_index, neighbor_index] == 1)
-                x_j = agents[neighbor_index][0]
-                y_j = agents[neighbor_index][1]
+                x_j = agents[neighbor_index][AGENT_X]
+                y_j = agents[neighbor_index][AGENT_Y]
                 distance = np.sqrt((x_i - x_j) ** 2 + (y_i - y_j) ** 2)
-                if (distance >= agents[0][3]) and (distance <= agents[0][5]):
+                if (distance >= agents[0][AGENT_REPULSION_DISTANCE]) and (
+                    distance <= agents[0][AGENT_ATTRACTION_DISTANCE]
+                ):
                     neighbor_num = neighbor_num + 1
                     r_x = r_x + (x_j - x_i) / distance  # unit vector
                     r_y = r_y + (y_j - y_i) / distance  # unit vector
@@ -68,14 +106,16 @@ def get_repulsion_force(agents):
         neighbor_num = 0
         r_x = 0
         r_y = 0
-        x_i = agents[agent_index][0]
-        y_i = agents[agent_index][1]
+        x_i = agents[agent_index][AGENT_X]
+        y_i = agents[agent_index][AGENT_Y]
         for neighbor_index in range(agents.shape[0]):
             if agent_index != neighbor_index:
-                x_j = agents[neighbor_index][0]
-                y_j = agents[neighbor_index][1]
+                x_j = agents[neighbor_index][AGENT_X]
+                y_j = agents[neighbor_index][AGENT_Y]
                 distance = np.sqrt((x_i - x_j) ** 2 + (y_i - y_j) ** 2)
-                if distance <= agents[0][3]:  # R_repulsion
+                if (
+                    distance <= agents[0][AGENT_REPULSION_DISTANCE]
+                ):  # R_repulsion
                     neighbor_num = neighbor_num + 1
                     r_x = r_x + (x_i - x_j) / distance  # unit vector
                     r_y = r_y + (y_i - y_j) / distance  # unit vector
@@ -92,16 +132,16 @@ def get_shepherd_force(agents, shepherd):
     f_shepherd_force_x = np.zeros(agents.shape[0])
     f_shepherd_force_y = np.zeros(agents.shape[0])
 
-    safe_distance = agents[0][17]  # safe_distance
+    safe_distance = agents[0][AGENT_SAFE_DISTANCE]  # safe_distance
     for agent_index in range(agents.shape[0]):
-        agent_x = agents[agent_index][0]
-        agent_y = agents[agent_index][1]
+        agent_x = agents[agent_index][AGENT_X]
+        agent_y = agents[agent_index][AGENT_Y]
         r_x = 0
         r_y = 0
         num_shepherd = 0
         for shepherd_index in range(shepherd.shape[0]):
-            shepherd_x = shepherd[shepherd_index][0]
-            shepherd_y = shepherd[shepherd_index][1]
+            shepherd_x = shepherd[shepherd_index][SHEPHERD_X]
+            shepherd_y = shepherd[shepherd_index][SHEPHERD_Y]
             distance = np.sqrt(
                 (agent_x - shepherd_x) ** 2 + (agent_y - shepherd_y) ** 2
             )
@@ -120,30 +160,32 @@ def get_shepherd_force(agents, shepherd):
 @nb.jit(nopython=True)
 def update_agents_state(agents, target_x, target_y, target_size):
     for agent_index in range(agents.shape[0]):
-        agent_x = agents[agent_index][0]
-        agent_y = agents[agent_index][1]
+        agent_x = agents[agent_index][AGENT_X]
+        agent_y = agents[agent_index][AGENT_Y]
         distance, angle = get_relative_distance_angle(
             target_x, target_y, agent_x, agent_y
         )
         if distance < target_size and not MORPHOLOGY:
             agents[agent_index][
-                21
+                AGENT_STATE
             ] = 1.0  # agent state: 0 -> moving; 1 -> staying;
         else:
-            agents[agent_index][21] = 0.0
+            agents[agent_index][AGENT_STATE] = 0.0
     return agents
 
 
 @nb.jit(nopython=True)
 def update(agents, shepherd, target_x, target_y):
     # get variables
-    v0 = agents[0][6]
-    K_repulsion_agent = agents[0][10]  # K_repulsion_agent
-    K_attraction_agent = agents[0][11]  # K_attraction_agent
-    K_repulsion_shepherd = agents[0][12]  # K_repulsion_shepherd
-    K_Dr = agents[0][13]  # noise_strength
-    tick_time = agents[0][14]  # tick_time
-    max_turning_angle = agents[0][18]  # np.pi*2/3
+    v0 = agents[0][AGENT_V0]
+    K_repulsion_agent = agents[0][AGENT_K_REPULSION_AGENT]  # K_repulsion_agent
+    K_attraction_agent = agents[0][AGENT_K_ATTRACTION]  # K_attraction_agent
+    K_repulsion_shepherd = agents[0][
+        AGENT_K_REPULSION_SHEPHERD
+    ]  # K_repulsion_shepherd
+    K_Dr = agents[0][AGENT_K_DR]  # noise_strength
+    tick_time = agents[0][AGENT_TICK_TIME]  # tick_time
+    max_turning_angle = agents[0][AGENT_MAX_TURNING_RATE]  # np.pi*2/3
 
     # calculate agent-agent repulsion force
     num_avoid, f_avoid_x, f_avoid_y = get_repulsion_force(agents)
@@ -170,27 +212,28 @@ def update(agents, shepherd, target_x, target_y):
             )
 
         if (
-            agents[agent_index][21] == 1 and num_avoid[agent_index] == 0
+            agents[agent_index][AGENT_STATE] == 1
+            and num_avoid[agent_index] == 0
         ):  # staying state and no repulsion
             v0 = 0.5
             distance_agent_target, angle_agent_target = (
                 get_relative_distance_angle(
                     target_x,
                     target_y,
-                    agents[agent_index][0],
-                    agents[agent_index][1],
+                    agents[agent_index][AGENT_X],
+                    agents[agent_index][AGENT_Y],
                 )
             )
             # if abs(Target_size - distance_agent_target) < 20:  # near the wall
             f_x = np.cos(angle_agent_target) * distance_agent_target * 0.1
             f_y = np.sin(angle_agent_target) * distance_agent_target * 0.1
 
-        v_dot = f_x * np.cos(agents[agent_index][2]) + f_y * np.sin(
-            agents[agent_index][2]
+        v_dot = f_x * np.cos(agents[agent_index][AGENT_ANGLE]) + f_y * np.sin(
+            agents[agent_index][AGENT_ANGLE]
         )
         w_dot = (
-            -f_x * np.sin(agents[agent_index][2])
-            + f_y * np.cos(agents[agent_index][2])
+            -f_x * np.sin(agents[agent_index][AGENT_ANGLE])
+            + f_y * np.cos(agents[agent_index][AGENT_ANGLE])
         ) * (
             1 / v0
         )  # inertia
@@ -200,16 +243,20 @@ def update(agents, shepherd, target_x, target_y):
 
         Dr = np.random.normal(0, 1) * np.sqrt(2 * K_Dr) / (tick_time**0.5)
 
-        agents[agent_index][0] = (
-            agents[agent_index][0]
-            + (v0 + v_dot) * np.cos(agents[agent_index][2]) * tick_time
+        agents[agent_index][AGENT_X] = (
+            agents[agent_index][AGENT_X]
+            + (v0 + v_dot)
+            * np.cos(agents[agent_index][AGENT_ANGLE])
+            * tick_time
         )
-        agents[agent_index][1] = (
-            agents[agent_index][1]
-            + (v0 + v_dot) * np.sin(agents[agent_index][2]) * tick_time
+        agents[agent_index][AGENT_Y] = (
+            agents[agent_index][AGENT_Y]
+            + (v0 + v_dot)
+            * np.sin(agents[agent_index][AGENT_ANGLE])
+            * tick_time
         )
-        agents[agent_index][2] = transform_angle(
-            agents[agent_index][2] + (w_dot + Dr) * tick_time
+        agents[agent_index][AGENT_ANGLE] = transform_angle(
+            agents[agent_index][AGENT_ANGLE] + (w_dot + Dr) * tick_time
         )
     return agents
 
@@ -239,9 +286,9 @@ def get_furthest_agent(
     )
     for agent_index in range(num_agents):
         # the furthest agent should only in the moving state;
-        if agents[agent_index][21] == 0:
-            agent_x = agents[agent_index][0]
-            agent_y = agents[agent_index][1]
+        if agents[agent_index][AGENT_STATE] == 0:
+            agent_x = agents[agent_index][AGENT_X]
+            agent_y = agents[agent_index][AGENT_Y]
             r_agent_herd, angle_agent_herd = get_relative_distance_angle(
                 agent_x, agent_y, shepherd_x, shepherd_y
             )
@@ -296,10 +343,10 @@ def calculate_mass_center(agents):
     n = 0  # number of agents in moving state;
     for index in range(agents.shape[0]):
         # agent state: staying -> 1; moving -> 0;
-        if agents[index][21] == 0.0:
+        if agents[index][AGENT_STATE] == 0.0:
             n = n + 1
-            sum_x = sum_x + agents[index][0]
-            sum_y = sum_y + agents[index][1]
+            sum_x = sum_x + agents[index][AGENT_X]
+            sum_y = sum_y + agents[index][AGENT_Y]
     if n != 0.0:
         sum_x = sum_x / n
         sum_y = sum_y / n
@@ -311,11 +358,11 @@ def drive_the_herd_using_convex_hull(
     agents, shepherd_x, shepherd_y, target_place_x, target_place_y
 ):
     # Gets the precalculated convex hull of the flock.
-    hull = np.where(agents[:, 22] != 0)[0]
+    hull = np.where(agents[:, AGENT_HULL_ORDER] != 0)[0]
 
     # Gets center of mass estimate as average of the convex hull vertices.
-    center_of_hull_x = np.mean(agents[hull, 0])
-    center_of_hull_y = np.mean(agents[hull, 1])
+    center_of_hull_x = np.mean(agents[hull, AGENT_X])
+    center_of_hull_y = np.mean(agents[hull, AGENT_Y])
 
     # calculate the distance, angle between the center of the mass and the shepherd;
     _, angle_mass_target = get_relative_distance_angle(
@@ -324,7 +371,7 @@ def drive_the_herd_using_convex_hull(
 
     # update the safe drive distance to the center according to the CURRENT num of moving agents,
     # initial parameter of shepherd swarm[:,5];
-    num_agents_moving = agents[agents[:, 21] == 0].shape[0]
+    num_agents_moving = agents[agents[:, AGENT_STATE] == 0].shape[0]
     if num_agents_moving >= 10:
         l1_new = (2 / 3) * np.sqrt(num_agents_moving) * 10  # 7.5
     else:
@@ -360,14 +407,17 @@ def drive_the_herd_using_visible_convex_hull(
     target_place_y,
 ):
     # Calculate the convex hull of the flock not staying.
-    roaming_agents = agents[agents[:, 21] == 0]
+    roaming_agents = agents[agents[:, AGENT_STATE] == 0]
     sheperd_and_sheep_coordinates = np.concatenate(
-        (np.array([[shepherd_x, shepherd_y]]), roaming_agents[:, :2])
+        (
+            np.array([[shepherd_x, shepherd_y]]),
+            roaming_agents[:, AGENT_X : AGENT_Y + 1],
+        )
     )
 
     with nb.objmode(visible_hull="int64[:]"):
         if roaming_agents.shape[0] <= 2:
-            visible_hull = np.where(agents[:, 21] == 0)[0]
+            visible_hull = np.where(agents[:, AGENT_STATE] == 0)[0]
         else:
             visible_hull = ConvexHull(
                 sheperd_and_sheep_coordinates, qhull_options="QG0"
@@ -384,29 +434,34 @@ def drive_the_herd_using_visible_convex_hull(
                     [
                         np.argmin(
                             np.sqrt(
-                                (roaming_agents[:, 0] - shepherd_x) ** 2
-                                + (roaming_agents[:, 1] - shepherd_y) ** 2
+                                (roaming_agents[:, AGENT_X] - shepherd_x) ** 2
+                                + (roaming_agents[:, AGENT_Y] - shepherd_y) ** 2
                             )
                         )
                     ]
                 )
 
             # Converts visible_hull back to the original indices.
-            visible_hull = np.where(agents[:, 21] == 0)[0][visible_hull]
+            visible_hull = np.where(agents[:, AGENT_STATE] == 0)[0][
+                visible_hull
+            ]
 
     # Set hull and visibility status.
-    agents[visible_hull, 22] = np.arange(1, visible_hull.shape[0] + 1)
+    agents[visible_hull, AGENT_HULL_ORDER] = np.arange(
+        1, visible_hull.shape[0] + 1
+    )
     # Very suspicious little endian coding that should be rewritten using the following numpy trick:
     # https://stackoverflow.com/a/40249859
     # unstable if float dtype ever changes in the array.
     with nb.objmode():
-        agents[visible_hull, 23] = (
-            agents[visible_hull, 23].view("uint64") | (0b01 << shepherd_index)
+        agents[visible_hull, AGENT_SEEN_BY] = (
+            agents[visible_hull, AGENT_SEEN_BY].view("uint64")
+            | (0b01 << shepherd_index)
         ).view("float64")
 
     # Gets center of mass estimate as average of the visible convex hull vertices.
-    center_of_hull_x = np.mean(agents[visible_hull, 0])
-    center_of_hull_y = np.mean(agents[visible_hull, 1])
+    center_of_hull_x = np.mean(agents[visible_hull, AGENT_X])
+    center_of_hull_y = np.mean(agents[visible_hull, AGENT_Y])
 
     # calculate the distance, angle between the center of the mass and the shepherd;
     _, angle_mass_target = get_relative_distance_angle(
@@ -415,7 +470,7 @@ def drive_the_herd_using_visible_convex_hull(
 
     # update the safe drive distance to the center according to the CURRENT num of moving agents,
     # initial parameter of shepherd swarm[:,5];
-    num_agents_moving = agents[agents[:, 21] == 0].shape[0]
+    num_agents_moving = agents[agents[:, AGENT_STATE] == 0].shape[0]
     if num_agents_moving >= 10:
         l1_new = (2 / 3) * np.sqrt(num_agents_moving) * 2  # 7.5
     else:
@@ -453,9 +508,13 @@ def drive_the_herd_using_visible_convex_hull(
 def identify_flocks(agents, flock_distance):
     # Calculates the flocks using full DFS.
     i = 0  # Flock number
-    agents[agents[:, 21] == 1, 24] = -1.0  # Clears flock membership.
-    agents[agents[:, 21] == 0, 24] = 0.0  # Clears flock membership.
-    remaining_agents = np.where(agents[:, 21] == 0)[
+    agents[agents[:, AGENT_STATE] == 1, AGENT_FLOCK] = (
+        -1.0
+    )  # Clears flock membership.
+    agents[agents[:, AGENT_STATE] == 0, AGENT_FLOCK] = (
+        0.0  # Clears flock membership.
+    )
+    remaining_agents = np.where(agents[:, AGENT_STATE] == 0)[
         0
     ]  # Tracks agents remaining.
 
@@ -465,25 +524,26 @@ def identify_flocks(agents, flock_distance):
         # Gets the first unvisited agent.
         seed = remaining_agents[0]
         # Marks the seed as visited.
-        agents[seed, 24] = i
+        agents[seed, AGENT_FLOCK] = i
         # Initializes the stack.
         stack = [seed]
         # DFS.
         while stack:
             current = stack.pop()
             for agent in remaining_agents:
-                if agents[agent, 24] == 0 and (
+                if agents[agent, AGENT_FLOCK] == 0 and (
                     np.sqrt(
-                        (agents[current, 0] - agents[agent, 0]) ** 2
-                        + (agents[current, 1] - agents[agent, 1]) ** 2
+                        (agents[current, AGENT_X] - agents[agent, AGENT_X]) ** 2
+                        + (agents[current, AGENT_Y] - agents[agent, AGENT_Y])
+                        ** 2
                     )
                     <= flock_distance
                 ):
-                    agents[agent, 24] = i
+                    agents[agent, AGENT_FLOCK] = i
                     stack.append(agent)
 
         # Updates the remaining agents.
-        remaining_agents = np.where(agents[:, 24] == 0)[0]
+        remaining_agents = np.where(agents[:, AGENT_FLOCK] == 0)[0]
 
 
 @nb.jit(nopython=True)
@@ -498,12 +558,12 @@ def drive_the_herd_using_subflock_convex_hulls(
     # Goes through every flock and calculates the visible hull agents.
     visible_hulls_section = np.zeros(0, dtype="int64")
     # Calculates the number of flocks.
-    num_flocks = np.max(agents[:, 24])
+    num_flocks = np.max(agents[:, AGENT_FLOCK])
     # Does compute of visible hulls for each flock and chooses the one to attend to.
     closest_distance = np.inf
     for flock_index in range(1, num_flocks + 1):
         # Gets the flock.
-        flock = agents[agents[:, 24] == flock_index]
+        flock = agents[agents[:, AGENT_FLOCK] == flock_index]
         # Gets the visible convex hull.
         _, _, _, _, _, _, visible_flock_hull = (
             drive_the_herd_using_visible_convex_hull(
@@ -516,14 +576,14 @@ def drive_the_herd_using_subflock_convex_hulls(
             )
         )
         # Corrects the indices.
-        visible_flock_hull = np.where(agents[:, 24] == flock_index)[0][
+        visible_flock_hull = np.where(agents[:, AGENT_FLOCK] == flock_index)[0][
             visible_flock_hull
         ]
         # Calculates the minimal distance to a point in the hull.
         min_distance = np.min(
             np.sqrt(
-                (agents[visible_flock_hull, 0] - shepherd_x) ** 2
-                + (agents[visible_flock_hull, 1] - shepherd_y) ** 2
+                (agents[visible_flock_hull, AGENT_X] - shepherd_x) ** 2
+                + (agents[visible_flock_hull, AGENT_Y] - shepherd_y) ** 2
             )
         )
         # If it trumps the previous minimal distance, updates the visible hull.
@@ -532,7 +592,7 @@ def drive_the_herd_using_subflock_convex_hulls(
             visible_hulls_section = visible_flock_hull
 
     # Set hull and visibility status.
-    agents[visible_hulls_section, 22] = np.arange(
+    agents[visible_hulls_section, AGENT_HULL_ORDER] = np.arange(
         1, visible_hulls_section.shape[0] + 1
     )
 
@@ -540,14 +600,14 @@ def drive_the_herd_using_subflock_convex_hulls(
     # https://stackoverflow.com/a/40249859
     # unstable if float dtype ever changes in the array.
     with nb.objmode():
-        agents[visible_hulls_section, 23] = (
-            agents[visible_hulls_section, 23].view("uint64")
+        agents[visible_hulls_section, AGENT_SEEN_BY] = (
+            agents[visible_hulls_section, AGENT_SEEN_BY].view("uint64")
             | (0b01 << shepherd_index)
         ).view("float64")
 
     # Calculates the center of mass of the shepherd flock.
-    center_of_hull_x = np.mean(agents[visible_hulls_section, 0])
-    center_of_hull_y = np.mean(agents[visible_hulls_section, 1])
+    center_of_hull_x = np.mean(agents[visible_hulls_section, AGENT_X])
+    center_of_hull_y = np.mean(agents[visible_hulls_section, AGENT_Y])
 
     # calculate the distance, angle between the center of the mass and the shepherd;
     distance_mass_target, angle_mass_target = get_relative_distance_angle(
@@ -631,17 +691,17 @@ def drive_the_herd(
 def keep_distance_from_other_shepherd(shepherd):
     angle_other_shepherd = np.zeros(shepherd.shape[0])
     distance_other_shepherd = np.zeros(shepherd.shape[0])
-    l3 = shepherd[0][19]  # L3 Equilibrium distance from other shepherd
+    l3 = shepherd[0][SHEPHERD_L3]  # L3 Equilibrium distance from other shepherd
     for shepherd_index in range(shepherd.shape[0]):
-        x_i = shepherd[shepherd_index][0]
-        y_i = shepherd[shepherd_index][1]
+        x_i = shepherd[shepherd_index][SHEPHERD_X]
+        y_i = shepherd[shepherd_index][SHEPHERD_Y]
         neighbor_num = 0
         r_x = 0
         r_y = 0
         for neighbor_index in range(shepherd.shape[0]):
             if shepherd_index != neighbor_index:
-                x_j = shepherd[neighbor_index][0]
-                y_j = shepherd[neighbor_index][1]
+                x_j = shepherd[neighbor_index][SHEPHERD_X]
+                y_j = shepherd[neighbor_index][SHEPHERD_Y]
                 distance = np.sqrt((x_i - x_j) ** 2 + (y_i - y_j) ** 2)
                 if distance <= l3:  # Distance_from_other_shepherd
                     neighbor_num = neighbor_num + 1
@@ -667,20 +727,20 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     )  # record the furthest agent index
 
     # Nothing is moving, so there is nothing to herd. Simulation should end here in the target condition.
-    if np.count_nonzero(agents[:, 21] == 0) == 0:
+    if np.count_nonzero(agents[:, AGENT_STATE] == 0) == 0:
         return shepherd, max_agents_indexes
 
-    l0 = shepherd[0][3]
+    l0 = shepherd[0][SHEPHERD_L0]
     # k = shepherd[0][4]
     # l1 = shepherd[0][5]  # distance from the center of mass to the drive point ###related to N
-    v0 = shepherd[0][6]  # 4
-    alpha = shepherd[0][7]  # acceleration rate
-    beta = shepherd[0][8]  # turning rate
-    Dr = shepherd[0][9]
-    tick_time = shepherd[0][10]
-    max_turning_rate = shepherd[0][11]
+    v0 = shepherd[0][SHEPHERD_V0]  # 4
+    alpha = shepherd[0][SHEPHERD_ALPHA]  # acceleration rate
+    beta = shepherd[0][SHEPHERD_BETA]  # turning rate
+    Dr = shepherd[0][SHEPHERD_DR]
+    tick_time = shepherd[0][SHEPHERD_TICK_TIME]
+    max_turning_rate = shepherd[0][SHEPHERD_MAX_TURNING_RATE]
     Angle_Threshold_Collection = shepherd[0][
-        17
+        SHEPHERD_COLLECT_ANGLE
     ]  # HALF FOV threshold for collect mode;
     K_attraction_target = 0.01  # shepherd[0][18]  # K_attraction_target   0.01
 
@@ -692,24 +752,28 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             )
         case 2:
             # Reset hull status.
-            agents[:, 22] = 0
+            agents[:, AGENT_HULL_ORDER] = 0
             # Finds the convex hull of the flock.
             with nb.objmode(hull="int64[:]"):
-                if agents[agents[:, 21] == 0].shape[0] <= 2:
-                    hull = np.where(agents[:, 21] == 0)[0]
+                if agents[agents[:, AGENT_STATE] == 0].shape[0] <= 2:
+                    hull = np.where(agents[:, AGENT_STATE] == 0)[0]
                 else:
-                    hull = ConvexHull(agents[agents[:, 21] == 0, :2]).vertices
+                    hull = ConvexHull(
+                        agents[
+                            agents[:, AGENT_STATE] == 0, AGENT_X : AGENT_Y + 1
+                        ]
+                    ).vertices
                     # Returns it back to the original indices.
-                    hull = np.where(agents[:, 21] == 0)[0][hull]
+                    hull = np.where(agents[:, AGENT_STATE] == 0)[0][hull]
 
             # Sets the hull items in their CCW order.
-            agents[hull, 22] = np.arange(1, hull.shape[0] + 1)
+            agents[hull, AGENT_HULL_ORDER] = np.arange(1, hull.shape[0] + 1)
 
             # Finds the center of the hull.
             num_agents_moving, center_of_hull_x, center_of_hull_y = (
-                np.count_nonzero(agents[:, 21] == 0),
-                np.mean(agents[hull, 0]),
-                np.mean(agents[hull, 1]),
+                np.count_nonzero(agents[:, AGENT_STATE] == 0),
+                np.mean(agents[hull, AGENT_X]),
+                np.mean(agents[hull, AGENT_Y]),
             )
             # Proxy for code concision later.
             center_of_mass_x, center_of_mass_y = (
@@ -718,28 +782,34 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             )
         case 3:
             # Reset hull status.
-            agents[:, 22] = 0
+            agents[:, AGENT_HULL_ORDER] = 0
             # Resets who is visible to the shepherd, must be done outside of loop
             # or else each shepherd erases information for all other shepherds in this
             # call of herd.
-            agents[:, 23] = 0.0
+            agents[:, AGENT_SEEN_BY] = 0.0
             # Sets center of mass values for error handling.
             center_of_mass_x, center_of_mass_y = None, None
             # Sets the number of moving agents.
-            num_agents_moving = np.count_nonzero(agents[:, 21] == 0)
+            num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
         case 4:
             # Reset hull status.
-            agents[:, 22] = 0
+            agents[:, AGENT_HULL_ORDER] = 0
             # Resets who is visible to the shepherd, must be done outside of loop
             # or else each shepherd erases information for all other shepherds in this
             # call of herd.
-            agents[:, 23] = 0.0
+            agents[:, AGENT_SEEN_BY] = 0.0
             # Sets center of mass values for error handling.
             center_of_mass_x, center_of_mass_y = None, None
             # Sets the number of moving agents.
-            num_agents_moving = np.count_nonzero(agents[:, 21] == 0)
+            num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
             # Resets the flock membership.
-            identify_flocks(agents, max(agents[0][3], agents[0][5]))
+            identify_flocks(
+                agents,
+                max(
+                    agents[0][AGENT_REPULSION_DISTANCE],
+                    agents[0][AGENT_ATTRACTION_DISTANCE],
+                ),
+            )
         case _:
             raise NotImplementedError(
                 f"Mode {MODE} does not have pre-processing implemented."
@@ -758,9 +828,9 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     )
 
     for shepherd_index in range(shepherd.shape[0]):
-        shepherd_x = shepherd[shepherd_index][0]
-        shepherd_y = shepherd[shepherd_index][1]
-        shepherd_angle = shepherd[shepherd_index][2]
+        shepherd_x = shepherd[shepherd_index][SHEPHERD_X]
+        shepherd_y = shepherd[shepherd_index][SHEPHERD_Y]
+        shepherd_angle = shepherd[shepherd_index][SHEPHERD_ANGLE]
 
         # repulsion force from other shepherd
         f_x_other_shepherd = distance_other_shepherd[shepherd_index] * np.cos(
@@ -771,8 +841,10 @@ def herd(agents, shepherd, target_place_x, target_place_y):
         )
 
         # drive_mode: attract by the mass center and the target, repulsion from other shepherd;
-        if shepherd[shepherd_index][13] == 1.0:
-            current_drive_agent_id = int(shepherd[shepherd_index][20])
+        if shepherd[shepherd_index][SHEPHERD_STATE] == 1.0:
+            current_drive_agent_id = int(
+                shepherd[shepherd_index][SHEPHERD_DRIVE_AGENT]
+            )
             match MODE:
                 case 0:
                     # find the drive point and calculate the force attraction from the drive point; drive_point_x,
@@ -803,7 +875,9 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                         target_place_x,
                         target_place_y,
                     )
-                    shepherd[shepherd_index][20] = drive_agent_id
+                    shepherd[shepherd_index][
+                        SHEPHERD_DRIVE_AGENT
+                    ] = drive_agent_id
                 case 2:
                     # using convex hull
                     (
@@ -880,8 +954,8 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             F_y = drive_force_y + f_y_other_shepherd  # + f_att_target_y
             # print("f_x_other_shepherd:", f_x_other_shepherd)
 
-            shepherd[shepherd_index][14] = drive_point_x
-            shepherd[shepherd_index][15] = drive_point_y
+            shepherd[shepherd_index][SHEPHERD_POINT_X] = drive_point_x
+            shepherd[shepherd_index][SHEPHERD_POINT_Y] = drive_point_y
             # print("drive mode is true: drive_point_x:y", center_of_mass_x, center_of_mass_y)
 
             # check the current furthest agent which triggers the switch of collect mode;
@@ -935,14 +1009,16 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     if (
                         np.absolute(max_angle_target_to_agent)
                         > Angle_Threshold_Collection
-                    ) and (agents[max_agent_index][21] == 0.0):
+                    ) and (agents[max_agent_index][AGENT_STATE] == 0.0):
                         # collect_mode = true
-                        shepherd[shepherd_index][13] = 0.0
+                        shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
                         # lock the ID of the furthest agent for the collect mode;
-                        shepherd[shepherd_index][16] = int(max_agent_index)
+                        shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT] = int(
+                            max_agent_index
+                        )
                 case 0 | 2 | 3 | 4:
-                    agent_x = agents[int(max_agent_index)][0]
-                    agent_y = agents[int(max_agent_index)][1]
+                    agent_x = agents[int(max_agent_index)][AGENT_X]
+                    agent_y = agents[int(max_agent_index)][AGENT_Y]
                     max_agents_indexes[shepherd_index] = int(max_agent_index)
                     distance_agent_mass, angle_agent_mass = (
                         get_relative_distance_angle(
@@ -952,29 +1028,33 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     # switch to the collect mode if the furthest agent are far enough from the center,
                     # and moving outside the target circle;
                     if (distance_agent_mass > d_furthest) and (
-                        agents[max_agent_index][21] == 0.0
+                        agents[max_agent_index][AGENT_STATE] == 0.0
                     ):
                         # collect_mode = true
-                        shepherd[shepherd_index][13] = 0.0
+                        shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
                         # lock the ID of the furthest agent for the collect mode;
-                        shepherd[shepherd_index][16] = int(max_agent_index)
+                        shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT] = int(
+                            max_agent_index
+                        )
                 case _:
                     raise NotImplementedError(
                         f"Mode {MODE} does not have collect agent identification implemented."
                     )
 
             # if the drive agent is staying, then switch to collect mode:  ??? to be checked;
-            if agents[current_drive_agent_id][21]:
+            if agents[current_drive_agent_id][AGENT_STATE]:
                 # collect_mode = true
-                shepherd[shepherd_index][13] = 0.0
+                shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
                 # lock the ID of the furthest agent for the collect mode;
-                shepherd[shepherd_index][16] = int(max_agent_index)
+                shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT] = int(
+                    max_agent_index
+                )
         else:
             # collect mode: attract by the furthest agent and repulsion from other shepherd;
             # get the info of the furthest agent;
-            collect_agent_id = shepherd[shepherd_index][16]
-            agent_x = agents[int(collect_agent_id)][0]
-            agent_y = agents[int(collect_agent_id)][1]
+            collect_agent_id = shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT]
+            agent_x = agents[int(collect_agent_id)][AGENT_X]
+            agent_y = agents[int(collect_agent_id)][AGENT_Y]
 
             match MODE:
                 case 1:
@@ -1082,8 +1162,12 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             F_x = force_x + f_x_other_shepherd
             F_y = force_y + f_y_other_shepherd
 
-            shepherd[shepherd_index][14] = collect_point_x  # collect_x
-            shepherd[shepherd_index][15] = collect_point_y  # collect_y
+            shepherd[shepherd_index][
+                SHEPHERD_POINT_X
+            ] = collect_point_x  # collect_x
+            shepherd[shepherd_index][
+                SHEPHERD_POINT_Y
+            ] = collect_point_y  # collect_y
 
             distance_agent_mass, angle_agent_mass = get_relative_distance_angle(
                 collect_point_x,
@@ -1100,16 +1184,30 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                         collect_agent_id, agents, shepherd_x, shepherd_y
                     )
                     if (angle_difference_agent_mass <= np.pi / 3) or (
-                        agents[int(shepherd[shepherd_index][16])][21] == 1.0
+                        agents[
+                            int(
+                                shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT]
+                            )
+                        ][AGENT_STATE]
+                        == 1.0
                     ):
-                        shepherd[shepherd_index][13] = 1.0  # drive_mode_true
+                        shepherd[shepherd_index][
+                            SHEPHERD_STATE
+                        ] = 1.0  # drive_mode_true
                 case 0 | 2 | 3 | 4:
                     # if the agent is closer enough to the center or the agents are staying inside the circle;
                     if (
                         distance_agent_mass <= d_furthest
-                        or agents[int(shepherd[shepherd_index][16])][21] == 1.0
+                        or agents[
+                            int(
+                                shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT]
+                            )
+                        ][AGENT_STATE]
+                        == 1.0
                     ):
-                        shepherd[shepherd_index][13] = 1.0  # drive_mode_true
+                        shepherd[shepherd_index][
+                            SHEPHERD_STATE
+                        ] = 1.0  # drive_mode_true
                 case _:
                     raise NotImplementedError(
                         f"Mode {MODE} does not have a way to exit collect mode."
@@ -1126,15 +1224,15 @@ def herd(agents, shepherd, target_place_x, target_place_y):
         noise = (
             np.sqrt(2 * Dr) / (tick_time**0.5) * np.random.normal(0, 1)
         )  # (mean, std_deviation) Dr = 0.1
-        shepherd[shepherd_index][0] = (
+        shepherd[shepherd_index][SHEPHERD_X] = (
             shepherd_x
             + ((v0 + v_dot * alpha) * np.cos(shepherd_angle)) * tick_time
         )
-        shepherd[shepherd_index][1] = (
+        shepherd[shepherd_index][SHEPHERD_Y] = (
             shepherd_y
             + ((v0 + v_dot * alpha) * np.sin(shepherd_angle)) * tick_time
         )
-        shepherd[shepherd_index][2] = reflect_angle(
+        shepherd[shepherd_index][SHEPHERD_ANGLE] = reflect_angle(
             shepherd_angle + (w_dot / v0 * beta + noise) * tick_time
         )  # [-2pi, 2pi]
 
@@ -1145,8 +1243,8 @@ def make_periodic_boundary(agents, space_x, space_y):
     # how to calculate periodic distance?
     num_agents = agents.shape[0]
     for agent_index in range(num_agents):
-        agent_x = agents[agent_index][0]
-        agent_y = agents[agent_index][1]
+        agent_x = agents[agent_index][AGENT_X]
+        agent_y = agents[agent_index][AGENT_Y]
         if agent_x < -space_x / 2:
             agent_x += space_x
         elif agent_x >= space_x / 2:
@@ -1155,8 +1253,8 @@ def make_periodic_boundary(agents, space_x, space_y):
             agent_y += space_y
         elif agent_y >= space_y / 2:
             agent_y -= space_y
-        agents[agent_index][0] = agent_x
-        agents[agent_index][1] = agent_y
+        agents[agent_index][AGENT_X] = agent_x
+        agents[agent_index][AGENT_Y] = agent_y
     return agents
 
 

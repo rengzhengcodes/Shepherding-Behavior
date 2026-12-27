@@ -16,6 +16,9 @@ from basic.vision_functions import (
     drive_the_herd_using_vision,
     plot_snapshot_of_vision_field_dynamic,
 )
+from basic.columns import (
+    AGENT_STATE,
+)
 
 Space_x = 150
 Space_y = 150
@@ -90,7 +93,7 @@ if __name__ == "__main__":
         Data_shepherds[:, :, tick] = shepherd
         Max_agents_indexes[:, tick] = max_agents_indexes  # only two dimension
         # stop program if all the sheep are in the "staying" mode;
-        if sum(agents[:, 21]) == N_sheep:  # finish
+        if sum(agents[:, AGENT_STATE]) == N_sheep:  # finish
             Final_tick = tick
             break
 

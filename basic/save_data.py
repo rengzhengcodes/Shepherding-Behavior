@@ -2,6 +2,14 @@ import os, sys
 import numpy as np
 import pandas as pd
 import h5py
+from basic.columns import (
+    AGENT_X,
+    AGENT_ANGLE,
+    AGENT_STATE,
+    SHEPHERD_X,
+    SHEPHERD_ANGLE,
+    SHEPHERD_STATE,
+)
 
 
 def save_data_L3(
@@ -26,13 +34,17 @@ def save_data_L3(
     )
 
     # grab meaningful data
-    agent_pos = Data_agents[:, 0:3, :]
-    agent_state = Data_agents[:, 21:22, :]  # 1: staying mode
+    agent_pos = Data_agents[:, AGENT_X : AGENT_ANGLE + 1, :]
+    agent_state = Data_agents[
+        :, AGENT_STATE : AGENT_STATE + 1, :
+    ]  # 1: staying mode
     # print("agent_state:", agent_state.shape)
     agent_data = np.concatenate((agent_pos, agent_state), axis=1)
 
-    shepherd_pos = Data_shepherds[:, 0:3, :]
-    shepherd_state = Data_shepherds[:, 13:14, :]  # 1: drive mode
+    shepherd_pos = Data_shepherds[:, SHEPHERD_X : SHEPHERD_ANGLE + 1, :]
+    shepherd_state = Data_shepherds[
+        :, SHEPHERD_STATE : SHEPHERD_STATE + 1, :
+    ]  # 1: drive mode
     shepherd_data = np.concatenate((shepherd_pos, shepherd_state), axis=1)
     # save_data
     with h5py.File(directory + "/" + file_name + ".hdf5", "w") as f:
@@ -75,13 +87,17 @@ def save_data(
     )
 
     # grab meaningful data
-    agent_pos = Data_agents[:, 0:3, :]
-    agent_state = Data_agents[:, 21:22, :]  # 1: staying mode
+    agent_pos = Data_agents[:, AGENT_X : AGENT_ANGLE + 1, :]
+    agent_state = Data_agents[
+        :, AGENT_STATE : AGENT_STATE + 1, :
+    ]  # 1: staying mode
     # print("agent_state:", agent_state.shape)
     agent_data = np.concatenate((agent_pos, agent_state), axis=1)
 
-    shepherd_pos = Data_shepherds[:, 0:3, :]
-    shepherd_state = Data_shepherds[:, 13:14, :]  # 1: drive mode
+    shepherd_pos = Data_shepherds[:, SHEPHERD_X : SHEPHERD_ANGLE + 1, :]
+    shepherd_state = Data_shepherds[
+        :, SHEPHERD_STATE : SHEPHERD_STATE + 1, :
+    ]  # 1: drive mode
     shepherd_data = np.concatenate((shepherd_pos, shepherd_state), axis=1)
     # save_data
     with h5py.File(directory + "/" + file_name + ".hdf5", "w") as f:
