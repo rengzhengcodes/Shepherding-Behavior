@@ -211,7 +211,6 @@ def draw_single(
                 lw=2,
                 fill=False,
             )
-    # Draw the direct line between shepherd and agent it can see.
     if MODE == 3:
         # Manually calculates entire hull.
         moving_swarm = swarm[swarm[:, AGENT_STATE] == 0]
@@ -227,33 +226,6 @@ def draw_single(
             lw=2,
             fill=False,
         )
-
-        for i in range(N_shepherd):
-            relevant_swarm = swarm[
-                (swarm[:, AGENT_SEEN_BY].view("uint64") & (0b01 << i)) != 0b0
-            ]
-            plt.plot(
-                [
-                    np.repeat(shepherd[i, SHEPHERD_X], relevant_swarm.shape[0]),
-                    relevant_swarm[:, AGENT_X],
-                ],
-                [
-                    np.repeat(shepherd[i, SHEPHERD_Y], relevant_swarm.shape[0]),
-                    relevant_swarm[:, AGENT_Y],
-                ],
-                color="m",
-                lw=1,
-                alpha=0.25,
-            )
-            # draw center of visible sheep. If no visible sheep it assumes self as CoM.
-            center_of_visible_sheep_x = np.mean(relevant_swarm[:, AGENT_X])
-            center_of_visible_sheep_y = np.mean(relevant_swarm[:, AGENT_Y])
-            plt.plot(
-                center_of_visible_sheep_x,
-                center_of_visible_sheep_y,
-                "m*",
-                markersize=5,
-            )
     if MODE == 4:
         # Goes through each flock and plots the hull.
         for i in range(1, int(np.max(swarm[:, AGENT_FLOCK])) + 1):
@@ -270,7 +242,8 @@ def draw_single(
                 lw=2,
                 fill=False,
             )
-
+    if MODE in (3, 4):
+        # Draw the direct line between shepherd and agent it can see.
         for i in range(N_shepherd):
             relevant_swarm = swarm[
                 (swarm[:, AGENT_SEEN_BY].view("uint64") & (0b01 << i)) != 0b0
