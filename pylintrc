@@ -24,9 +24,11 @@
 [MAIN]
 
 # Shepherding-Behavior: the code predates this configuration, so CI fails only
-# when the overall score drops below where it stood when the check was added.
-# Raise this as the remaining messages are cleaned up.
+# when the score (10 minus weighted messages per statement) drops below where
+# it stood when the check was added, or on a message listed in fail-on.
+# Raise fail-under as the remaining messages are cleaned up.
 fail-under=5.7
+fail-on=F,syntax-error,undefined-variable
 
 # Files or directories to be skipped. They should be base names, not paths.
 ignore=third_party
