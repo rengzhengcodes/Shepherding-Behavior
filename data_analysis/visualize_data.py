@@ -8,7 +8,6 @@ import h5py
 from basic.draw import (
     draw_single,
     draw_dynamic,
-    plot_snapshot,
     calculate_mass_center,
 )
 

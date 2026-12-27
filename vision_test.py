@@ -7,14 +7,13 @@ import matplotlib.pyplot as plt
 from basic.initiation import initiate, initiate_shepherds
 from basic.interaction import evolve, make_periodic_boundary
 from basic.save_data import save_data, save_data_L3
-from basic.draw import draw_single, draw_dynamic, plot_snapshot
+from basic.draw import draw_single, draw_dynamic
 from basic.create_network import (
     create_metric_network,
     create_topological_network,
 )
 from basic.vision_functions import (
     drive_the_herd_using_vision,
-    plot_snapshot_of_vision_field_dynamic,
 )
 from basic.columns import (
     AGENT_STATE,
