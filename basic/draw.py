@@ -6,6 +6,23 @@ import os, sys
 
 # import shutil
 from turtle import *
+from basic.columns import (
+    AGENT_X,
+    AGENT_Y,
+    AGENT_ANGLE,
+    AGENT_SIZE,
+    AGENT_STATE,
+    AGENT_HULL_ORDER,
+    AGENT_SEEN_BY,
+    AGENT_FLOCK,
+    SHEPHERD_X,
+    SHEPHERD_Y,
+    SHEPHERD_ANGLE,
+    SHEPHERD_STATE,
+    SHEPHERD_POINT_X,
+    SHEPHERD_POINT_Y,
+    SHEPHERD_COLLECT_AGENT,
+)
 
 
 @nb.jit(nopython=True)
@@ -15,10 +32,10 @@ def calculate_mass_center(agents):
     n = 0
     for index in range(agents.shape[0]):
         # agent state: staying -> 1; moving -> 0;
-        if agents[index][21] == 0:
+        if agents[index][AGENT_STATE] == 0:
             n = n + 1
-            sum_x = sum_x + agents[index][0]
-            sum_y = sum_y + agents[index][1]
+            sum_x = sum_x + agents[index][AGENT_X]
+            sum_y = sum_y + agents[index][AGENT_Y]
     if n != 0:
         sum_x = sum_x / n
         sum_y = sum_y / n
@@ -32,8 +49,8 @@ def draw_network(swarm):
         for j in range(N):
             if map[i, j] == 1:
                 plt.plot(
-                    [swarm[i][0], swarm[j][0]],
-                    [swarm[i][1], swarm[j][1]],
+                    [swarm[i][AGENT_X], swarm[j][AGENT_X]],
+                    [swarm[i][AGENT_Y], swarm[j][AGENT_Y]],
                     linewidth=1,
                     color="g",
                     alpha=0.4,
@@ -55,11 +72,11 @@ def draw_single(
 ):
     # draw sheep
     N = swarm.shape[0]
-    Agent_size = swarm[0][7]
+    Agent_size = swarm[0][AGENT_SIZE]
     for index in range(N):
-        if swarm[index, 21] == 1:  # staying state radius=2.5
+        if swarm[index, AGENT_STATE] == 1:  # staying state radius=2.5
             circles = plt.Circle(
-                (swarm[index, 0], swarm[index, 1]),
+                (swarm[index, AGENT_X], swarm[index, AGENT_Y]),
                 radius=Agent_size,
                 facecolor="none",
                 edgecolor="b",
@@ -68,9 +85,9 @@ def draw_single(
             )
         else:  # moving state radius=2.5
             # Determines edge color based on if the sheep is in the hull or not.
-            facecolor = "g" if swarm[index, 22] != 0 else "none"
+            facecolor = "g" if swarm[index, AGENT_HULL_ORDER] != 0 else "none"
             circles = plt.Circle(
-                (swarm[index, 0], swarm[index, 1]),
+                (swarm[index, AGENT_X], swarm[index, AGENT_Y]),
                 radius=Agent_size,
                 facecolor=facecolor,
                 edgecolor="g",
@@ -81,10 +98,10 @@ def draw_single(
             #     plt.text(swarm[index, 0] * 1.05, swarm[index, 1] * 1.05, "agent_0", fontsize = 10)
         plt.gca().add_patch(circles)
     plt.quiver(
-        swarm[:, 0],
-        swarm[:, 1],
-        np.cos(swarm[:, 2]),
-        np.sin(swarm[:, 2]),
+        swarm[:, AGENT_X],
+        swarm[:, AGENT_Y],
+        np.cos(swarm[:, AGENT_ANGLE]),
+        np.sin(swarm[:, AGENT_ANGLE]),
         headwidth=3,
         headlength=4,
         headaxislength=3.5,
@@ -104,25 +121,25 @@ def draw_single(
     for i in range(N_shepherd):
         # Shepherd to collect_x/drive_x collect_y/drive_y
         plt.plot(
-            [shepherd[i][14], shepherd[i][0]],
-            [shepherd[i][15], shepherd[i][1]],
+            [shepherd[i][SHEPHERD_POINT_X], shepherd[i][SHEPHERD_X]],
+            [shepherd[i][SHEPHERD_POINT_Y], shepherd[i][SHEPHERD_Y]],
             color="cyan",
         )
-        shepherd_state = shepherd[i][13]
+        shepherd_state = shepherd[i][SHEPHERD_STATE]
         if shepherd_state == 1:  # drive mode
             plt.plot(
-                shepherd[i, 0],
-                shepherd[i, 1],
+                shepherd[i, SHEPHERD_X],
+                shepherd[i, SHEPHERD_Y],
                 marker="o",
                 color="r",
                 markersize=Agent_size,
                 alpha=0.2,
             )
             plt.quiver(
-                shepherd[i, 0],
-                shepherd[i, 1],
-                np.cos(shepherd[i, 2]),
-                np.sin(shepherd[i, 2]),
+                shepherd[i, SHEPHERD_X],
+                shepherd[i, SHEPHERD_Y],
+                np.cos(shepherd[i, SHEPHERD_ANGLE]),
+                np.sin(shepherd[i, SHEPHERD_ANGLE]),
                 headwidth=3,
                 headlength=3,
                 headaxislength=3.5,
@@ -134,18 +151,18 @@ def draw_single(
             )
         else:
             plt.plot(
-                shepherd[i, 0],
-                shepherd[i, 1],
+                shepherd[i, SHEPHERD_X],
+                shepherd[i, SHEPHERD_Y],
                 marker="o",
                 color="b",
                 markersize=Agent_size,
                 alpha=0.2,
             )
             plt.quiver(
-                shepherd[i, 0],
-                shepherd[i, 1],
-                np.cos(shepherd[i, 2]),
-                np.sin(shepherd[i, 2]),
+                shepherd[i, SHEPHERD_X],
+                shepherd[i, SHEPHERD_Y],
+                np.cos(shepherd[i, SHEPHERD_ANGLE]),
+                np.sin(shepherd[i, SHEPHERD_ANGLE]),
                 headwidth=3,
                 headlength=3,
                 headaxislength=3.5,
@@ -161,12 +178,12 @@ def draw_single(
     plt.plot(center_of_mass_x, center_of_mass_y, "r*", markersize=5)
 
     # Plots the agent being collected.
-    collecting_shepherds = shepherd[shepherd[:, 13] == 0]
+    collecting_shepherds = shepherd[shepherd[:, SHEPHERD_STATE] == 0]
     for agent in collecting_shepherds:
-        collecting_agent = swarm[int(agent[16])]
+        collecting_agent = swarm[int(agent[SHEPHERD_COLLECT_AGENT])]
         plt.plot(
-            (agent[0], collecting_agent[0]),
-            (agent[1], collecting_agent[1]),
+            (agent[SHEPHERD_X], collecting_agent[AGENT_X]),
+            (agent[SHEPHERD_Y], collecting_agent[AGENT_Y]),
             color="y",
             linestyle=":",
             lw=2,
@@ -174,21 +191,21 @@ def draw_single(
 
     # draw center of convex hull.
     if MODE == 2:
-        hull = swarm[swarm[:, 22] != 0]
+        hull = swarm[swarm[:, AGENT_HULL_ORDER] != 0]
         if np.any(hull):
             # Sorts hull by CCW order for plotting.
-            hull = hull[np.argsort(hull[:, 22])]
+            hull = hull[np.argsort(hull[:, AGENT_HULL_ORDER])]
 
             # Calculates and plots the center of the hull.
-            center_of_hull_x, center_of_hull_y = np.mean(hull[:, 0]), np.mean(
-                hull[:, 1]
-            )
+            center_of_hull_x, center_of_hull_y = np.mean(
+                hull[:, AGENT_X]
+            ), np.mean(hull[:, AGENT_Y])
             plt.plot(center_of_hull_x, center_of_hull_y, "k*", markersize=5)
 
             # Draws the convex hull.
             plt.fill(
-                hull[:, 0],
-                hull[:, 1],
+                hull[:, AGENT_X],
+                hull[:, AGENT_Y],
                 color="g",
                 linestyle=":",
                 lw=2,
@@ -197,14 +214,14 @@ def draw_single(
     # Draw the direct line between shepherd and agent it can see.
     if MODE == 3:
         # Manually calculates entire hull.
-        moving_swarm = swarm[swarm[:, 21] == 0]
+        moving_swarm = swarm[swarm[:, AGENT_STATE] == 0]
         if moving_swarm.shape[0] > 2:
-            hull = ConvexHull(moving_swarm[:, :2]).vertices
+            hull = ConvexHull(moving_swarm[:, AGENT_X : AGENT_Y + 1]).vertices
         else:
             hull = np.arange(moving_swarm.shape[0])
         plt.fill(
-            moving_swarm[hull, 0],
-            moving_swarm[hull, 1],
+            moving_swarm[hull, AGENT_X],
+            moving_swarm[hull, AGENT_Y],
             color="g",
             linestyle=":",
             lw=2,
@@ -213,24 +230,24 @@ def draw_single(
 
         for i in range(N_shepherd):
             relevant_swarm = swarm[
-                (swarm[:, 23].view("uint64") & (0b01 << i)) != 0b0
+                (swarm[:, AGENT_SEEN_BY].view("uint64") & (0b01 << i)) != 0b0
             ]
             plt.plot(
                 [
-                    np.repeat(shepherd[i, 0], relevant_swarm.shape[0]),
-                    relevant_swarm[:, 0],
+                    np.repeat(shepherd[i, SHEPHERD_X], relevant_swarm.shape[0]),
+                    relevant_swarm[:, AGENT_X],
                 ],
                 [
-                    np.repeat(shepherd[i, 1], relevant_swarm.shape[0]),
-                    relevant_swarm[:, 1],
+                    np.repeat(shepherd[i, SHEPHERD_Y], relevant_swarm.shape[0]),
+                    relevant_swarm[:, AGENT_Y],
                 ],
                 color="m",
                 lw=1,
                 alpha=0.25,
             )
             # draw center of visible sheep. If no visible sheep it assumes self as CoM.
-            center_of_visible_sheep_x = np.mean(relevant_swarm[:, 0])
-            center_of_visible_sheep_y = np.mean(relevant_swarm[:, 1])
+            center_of_visible_sheep_x = np.mean(relevant_swarm[:, AGENT_X])
+            center_of_visible_sheep_y = np.mean(relevant_swarm[:, AGENT_Y])
             plt.plot(
                 center_of_visible_sheep_x,
                 center_of_visible_sheep_y,
@@ -239,15 +256,15 @@ def draw_single(
             )
     if MODE == 4:
         # Goes through each flock and plots the hull.
-        for i in range(1, int(np.max(swarm[:, 24])) + 1):
-            flock = swarm[swarm[:, 24] == i]
+        for i in range(1, int(np.max(swarm[:, AGENT_FLOCK])) + 1):
+            flock = swarm[swarm[:, AGENT_FLOCK] == i]
             if flock.shape[0] > 2:
-                hull = ConvexHull(flock[:, :2]).vertices
+                hull = ConvexHull(flock[:, AGENT_X : AGENT_Y + 1]).vertices
             else:
                 hull = np.arange(flock.shape[0])
             plt.fill(
-                flock[hull, 0],
-                flock[hull, 1],
+                flock[hull, AGENT_X],
+                flock[hull, AGENT_Y],
                 color="g",
                 linestyle=":",
                 lw=2,
@@ -256,24 +273,24 @@ def draw_single(
 
         for i in range(N_shepherd):
             relevant_swarm = swarm[
-                (swarm[:, 23].view("uint64") & (0b01 << i)) != 0b0
+                (swarm[:, AGENT_SEEN_BY].view("uint64") & (0b01 << i)) != 0b0
             ]
             plt.plot(
                 [
-                    np.repeat(shepherd[i, 0], relevant_swarm.shape[0]),
-                    relevant_swarm[:, 0],
+                    np.repeat(shepherd[i, SHEPHERD_X], relevant_swarm.shape[0]),
+                    relevant_swarm[:, AGENT_X],
                 ],
                 [
-                    np.repeat(shepherd[i, 1], relevant_swarm.shape[0]),
-                    relevant_swarm[:, 1],
+                    np.repeat(shepherd[i, SHEPHERD_Y], relevant_swarm.shape[0]),
+                    relevant_swarm[:, AGENT_Y],
                 ],
                 color="m",
                 lw=1,
                 alpha=0.25,
             )
             # draw center of visible sheep. If no visible sheep it assumes self as CoM.
-            center_of_visible_sheep_x = np.mean(relevant_swarm[:, 0])
-            center_of_visible_sheep_y = np.mean(relevant_swarm[:, 1])
+            center_of_visible_sheep_x = np.mean(relevant_swarm[:, AGENT_X])
+            center_of_visible_sheep_y = np.mean(relevant_swarm[:, AGENT_Y])
             plt.plot(
                 center_of_visible_sheep_x,
                 center_of_visible_sheep_y,
@@ -373,10 +390,10 @@ def plot_snapshot(
     N_shepherd = shepherd.shape[0]
     # plot sheep
     for index in range(N_sheep):
-        if swarm[index, 21] == 1:
+        if swarm[index, AGENT_STATE] == 1:
             # staying state
             circles = plt.Circle(
-                (swarm[index, 0], swarm[index, 1]),
+                (swarm[index, AGENT_X], swarm[index, AGENT_Y]),
                 radius=2.5,
                 facecolor="none",
                 edgecolor="b",
@@ -385,7 +402,7 @@ def plot_snapshot(
         else:
             # moving state
             circles = plt.Circle(
-                (swarm[index, 0], swarm[index, 1]),
+                (swarm[index, AGENT_X], swarm[index, AGENT_Y]),
                 radius=2.5,
                 facecolor="none",
                 edgecolor="g",
@@ -394,10 +411,10 @@ def plot_snapshot(
         plt.gca().add_patch(circles)
     # add arrow
     plt.quiver(
-        swarm[:, 0],
-        swarm[:, 1],
-        np.cos(swarm[:, 2]),
-        np.sin(swarm[:, 2]),
+        swarm[:, AGENT_X],
+        swarm[:, AGENT_Y],
+        np.cos(swarm[:, AGENT_ANGLE]),
+        np.sin(swarm[:, AGENT_ANGLE]),
         headwidth=3,
         headlength=4,
         headaxislength=3.5,
@@ -409,18 +426,18 @@ def plot_snapshot(
     )
     # plot shepherd
     plt.plot(
-        shepherd[:, 0],
-        shepherd[:, 1],
+        shepherd[:, SHEPHERD_X],
+        shepherd[:, SHEPHERD_Y],
         marker="o",
         color="r",
         markersize=5,
         alpha=0.2,
     )
     plt.quiver(
-        shepherd[:, 0],
-        shepherd[:, 1],
-        np.cos(shepherd[:, 2]),
-        np.sin(shepherd[:, 2]),
+        shepherd[:, SHEPHERD_X],
+        shepherd[:, SHEPHERD_Y],
+        np.cos(shepherd[:, SHEPHERD_ANGLE]),
+        np.sin(shepherd[:, SHEPHERD_ANGLE]),
         headwidth=3,
         headlength=3,
         headaxislength=3.5,
@@ -433,8 +450,8 @@ def plot_snapshot(
     # draw direct line between shepherd
     for i in range(N_shepherd):
         plt.plot(
-            [shepherd[i][14], shepherd[i][0]],
-            [shepherd[i][15], shepherd[i][1]],
+            [shepherd[i][SHEPHERD_POINT_X], shepherd[i][SHEPHERD_X]],
+            [shepherd[i][SHEPHERD_POINT_Y], shepherd[i][SHEPHERD_Y]],
             color="cyan",
         )
 

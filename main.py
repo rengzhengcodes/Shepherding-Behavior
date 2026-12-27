@@ -13,6 +13,13 @@ from basic.save_data import save_data
 from basic.draw_states import draw_state, draw_state_single
 from basic.draw import draw_single, draw_dynamic, plot_snapshot
 from basic.create_network import create_metric_network
+from basic.columns import (
+    AGENT_STATE,
+    SHEPHERD_L0,
+    SHEPHERD_L1,
+    SHEPHERD_L2,
+    SHEPHERD_L3,
+)
 
 # N_sheep = 100
 # N_shepherd = 1
@@ -80,7 +87,7 @@ if __name__ == "__main__":
         # Map_agents[:, :, tick] = map
         Max_agents_indexes[:, tick] = max_agents_indexes  # only two dimension
 
-        if sum(agents[:, 21]) == N_sheep:  # finish
+        if sum(agents[:, AGENT_STATE]) == N_sheep:  # finish
             Final_iterations = tick
             break
 
@@ -100,13 +107,13 @@ if __name__ == "__main__":
     )
     print(
         "L0=",
-        shepherd[0][3],
+        shepherd[0][SHEPHERD_L0],
         "L1=",
-        shepherd[0][5],
+        shepherd[0][SHEPHERD_L1],
         "L2=",
-        shepherd[0][12],
+        shepherd[0][SHEPHERD_L2],
         "L3=",
-        shepherd[0][19],
+        shepherd[0][SHEPHERD_L3],
     )
 
     # draw_state_single(Final_iterations, Data_shepherds)

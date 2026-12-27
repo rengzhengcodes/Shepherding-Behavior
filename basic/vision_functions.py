@@ -4,6 +4,19 @@ from datetime import timedelta
 import numba as nb
 import numpy as np
 import matplotlib.pyplot as plt
+from basic.columns import (
+    AGENT_X,
+    AGENT_Y,
+    AGENT_ANGLE,
+    AGENT_SIZE,
+    AGENT_STATE,
+    SHEPHERD_X,
+    SHEPHERD_Y,
+    SHEPHERD_ANGLE,
+    SHEPHERD_STATE,
+    SHEPHERD_COLLECT_AGENT,
+    SHEPHERD_DRIVE_AGENT,
+)
 
 
 ###############################--vision based model--##########################################
@@ -27,9 +40,11 @@ def calculate_projection(agents, shepherd_x, shepherd_y):
     # find the projection angle of all the agents;
     for agent_index in range(num_agents):
         # calculate angle_Shepherd_Sheep;
-        agent_x = agents[agent_index][0]
-        agent_y = agents[agent_index][1]
-        radius = agents[agent_index][7]  # could be extended to heterogeneous;
+        agent_x = agents[agent_index][AGENT_X]
+        agent_y = agents[agent_index][AGENT_Y]
+        radius = agents[agent_index][
+            AGENT_SIZE
+        ]  # could be extended to heterogeneous;
         # get the distance between the shepherd and the agent; also returns with the relative direction: projection_pos.
         distance_ss, projection_pos = calculate_relative_distance_angle(
             agent_x, agent_y, shepherd_x, shepherd_y
@@ -102,11 +117,11 @@ def plot_snapshot_of_vision_field_single(
     # N_shepherd = shepherd.shape[0]
     # plot sheep
     for index in range(N_sheep):
-        agent_size = agents[index, 7]
-        if agents[index, 21] == 1:
+        agent_size = agents[index, AGENT_SIZE]
+        if agents[index, AGENT_STATE] == 1:
             # staying state
             circles = plt.Circle(
-                (agents[index, 0], agents[index, 1]),
+                (agents[index, AGENT_X], agents[index, AGENT_Y]),
                 radius=agent_size,
                 facecolor="none",
                 edgecolor="b",
@@ -116,7 +131,7 @@ def plot_snapshot_of_vision_field_single(
             # moving state
             if index == int(collect_agent_id):
                 circles = plt.Circle(
-                    (agents[index, 0], agents[index, 1]),
+                    (agents[index, AGENT_X], agents[index, AGENT_Y]),
                     radius=agent_size,
                     facecolor="skyblue",
                     edgecolor="g",
@@ -124,7 +139,7 @@ def plot_snapshot_of_vision_field_single(
                 )
             elif index == int(drive_agent_id):
                 circles = plt.Circle(
-                    (agents[index, 0], agents[index, 1]),
+                    (agents[index, AGENT_X], agents[index, AGENT_Y]),
                     radius=agent_size,
                     facecolor="salmon",
                     edgecolor="g",
@@ -132,7 +147,7 @@ def plot_snapshot_of_vision_field_single(
                 )
             else:
                 circles = plt.Circle(
-                    (agents[index, 0], agents[index, 1]),
+                    (agents[index, AGENT_X], agents[index, AGENT_Y]),
                     radius=agent_size,
                     facecolor="none",
                     edgecolor="g",
@@ -141,8 +156,8 @@ def plot_snapshot_of_vision_field_single(
         # mark the agent;
         if index == int(drive_agent_id) or index == int(collect_agent_id):
             plt.text(
-                agents[index, 0] * 1.05,
-                agents[index, 1] * 1.05,
+                agents[index, AGENT_X] * 1.05,
+                agents[index, AGENT_Y] * 1.05,
                 str(index),
                 fontsize=6,
             )
@@ -150,10 +165,10 @@ def plot_snapshot_of_vision_field_single(
         plt.gca().add_patch(circles)
     # add arrow
     plt.quiver(
-        agents[:, 0],
-        agents[:, 1],
-        np.cos(agents[:, 2]),
-        np.sin(agents[:, 2]),
+        agents[:, AGENT_X],
+        agents[:, AGENT_Y],
+        np.cos(agents[:, AGENT_ANGLE]),
+        np.sin(agents[:, AGENT_ANGLE]),
         headwidth=3,
         headlength=4,
         headaxislength=3.5,
@@ -274,14 +289,16 @@ def plot_snapshot_of_vision_field_dynamic(
         agents = Data_agents[:, :, index]
         shepherd = Data_shepherds[:, :, index]
         N_sheep = agents.shape[0]
-        shepherd_x = shepherd[0][0]
-        shepherd_y = shepherd[0][1]
-        shepherd_angle = shepherd[0][2]
+        shepherd_x = shepherd[0][SHEPHERD_X]
+        shepherd_y = shepherd[0][SHEPHERD_Y]
+        shepherd_angle = shepherd[0][SHEPHERD_ANGLE]
         shepherd_state = shepherd[0][
-            13
+            SHEPHERD_STATE
         ]  # shepherd state = 1: drive_mode = true
-        collect_agent_id = shepherd[0][16]  # default value: 0;
-        drive_agent_id = shepherd[0][20]  # default value: 0;
+        collect_agent_id = shepherd[0][
+            SHEPHERD_COLLECT_AGENT
+        ]  # default value: 0;
+        drive_agent_id = shepherd[0][SHEPHERD_DRIVE_AGENT]  # default value: 0;
         # calculate the projection angle of all the agents;
         agents_projection = calculate_projection(
             agents, shepherd_x, shepherd_y
@@ -360,8 +377,8 @@ def drive_the_herd_using_vision(
     max_agent_id = np.argmax(agents_projection[:, 1], axis=0)
     # print("agent_id:", agent_id)
     # shepherd[0][20] = max_agent_id  # try to save the id
-    x = agents[max_agent_id][0]
-    y = agents[max_agent_id][1]
+    x = agents[max_agent_id][AGENT_X]
+    y = agents[max_agent_id][AGENT_Y]
     L0 = 20  # safe distance from agent
 
     # calculate the distance, angle between the center of the mass and the shepherd;

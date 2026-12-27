@@ -1,8 +1,10 @@
 # Creates results folder if it does not exist
 import json
 import os
+from types import SimpleNamespace
 import numpy as np
 from basic import MODE
+from basic.results import RunResult
 
 reps = 1000
 # Gets folder
@@ -10,14 +12,23 @@ folder = f"{os.getcwd()}/results/morphology_attraction_naïve/{MODE}"
 # Gets latest txt file in folder.
 filename = [file for file in os.listdir(folder) if file.endswith(".txt")][-1]
 with open(os.path.join(folder, filename), "r") as f:
-    results = json.load(f)
+    # Files written before the keys were renamed capitalise them, and only
+    # these two fields are read below.
+    results = [
+        (
+            SimpleNamespace(success=r["Success"], final_tick=r["Final_tick"])
+            if "Success" in r
+            else RunResult(**r)
+        )
+        for r in json.load(f)
+    ]
 
 # Prints out result summary.
-successes = sum([result["Success"] for result in results])
+successes = sum(result.success for result in results)
 print(f"Success rate: {successes}/{reps}")
 
 # Retrieves all final ticks.
-final_ticks = [result["Final_tick"] for result in results]
+final_ticks = [result.final_tick for result in results]
 print(f"Average final tick: {np.mean(final_ticks)}")
 print(f"Median final tick: {np.median(final_ticks)}")
 print(f"Standard deviation: {np.std(final_ticks)}")

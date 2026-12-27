@@ -2,6 +2,7 @@
 Runs simulation parameters for the shepherding model being tested.
 """
 
+import dataclasses
 import json
 import os
 import random
@@ -18,8 +19,14 @@ import matplotlib.pyplot as plt
 from basic.initiation import initiate, initiate_shepherds
 from basic.interaction import evolve
 from basic.draw import draw_dynamic
+from basic.results import RunResult
 
 from basic import MODE, MORPHOLOGY
+from basic.columns import (
+    AGENT_X,
+    AGENT_Y,
+    AGENT_STATE,
+)
 
 THREADS = -1
 DRAW = False
@@ -67,15 +74,9 @@ def build_results(
     rep: int,
     final_tick: int,
     success: bool,
-) -> dict:
+) -> RunResult:
     """
     Builds the result record for one repetition.
-
-    Both experiments emit the same keys so that a run of either can be loaded
-    into one table. Keys are snake_case throughout; `target_*` describe the
-    target the simulation was actually driven towards, which for the morphology
-    experiment is the flock centroid and its containment radius rather than the
-    static TARGET_* constants.
 
     Args:
         @param experiment_type: Which driver produced this record.
@@ -88,30 +89,29 @@ def build_results(
 
     @return: The result record.
     """
-    return {
-        # Which experiment this record came from.
-        "experiment_type": experiment_type,
+    return RunResult(
+        experiment_type=experiment_type,
         # Static parameters, for reference.
-        "space_x": SPACE_X,
-        "space_y": SPACE_Y,
-        "target_x": float(target_x),
-        "target_y": float(target_y),
-        "target_size": float(target_size),
+        space_x=SPACE_X,
+        space_y=SPACE_Y,
+        target_x=float(target_x),
+        target_y=float(target_y),
+        target_size=float(target_size),
         # Viewing parameters.
-        "boundary_x": BOUNDARY_X,
-        "boundary_y": BOUNDARY_Y,
-        "tick": TICK,
-        "iterations": ITERATIONS,
+        boundary_x=BOUNDARY_X,
+        boundary_y=BOUNDARY_Y,
+        tick=TICK,
+        iterations=ITERATIONS,
         # Model parameters.
-        "n_shepherd": N_SHEPHERD,
-        "n_sheep": N_SHEEP,
-        "l3": float(L3),
-        "repetition": rep,
-        "mode": MODE,
+        n_shepherd=N_SHEPHERD,
+        n_sheep=N_SHEEP,
+        l3=float(L3),
+        repetition=rep,
+        mode=MODE,
         # Results.
-        "final_tick": final_tick,
-        "success": bool(success),
-    }
+        final_tick=final_tick,
+        success=bool(success),
+    )
 
 
 def run_target(rep):
@@ -158,7 +158,7 @@ def run_target(rep):
         )
         # print(tick)
         # stop program if all the sheep are in the "staying" mode;
-        if sum(agents[:, 21]) == N_SHEEP:  # finish
+        if sum(agents[:, AGENT_STATE]) == N_SHEEP:  # finish
             final_tick = tick
             break
 
@@ -170,7 +170,7 @@ def run_target(rep):
         target_size=TARGET_SIZE,
         rep=rep,
         final_tick=final_tick,
-        success=bool(np.all(agents[:, 21] == 1)),
+        success=bool(np.all(agents[:, AGENT_STATE] == 1)),
     )
 
 
@@ -188,8 +188,8 @@ def run_morph(rep):
     for tick in range(TICK):
         # Defines the target as the global center of mass.
         center: tuple[float, float] = (
-            np.mean(agents[:, 0]),
-            np.mean(agents[:, 1]),
+            np.mean(agents[:, AGENT_X]),
+            np.mean(agents[:, AGENT_Y]),
         )
         agents, shepherds, max_agents_indices = evolve(
             agents, shepherds, *center, TARGET_SIZE
@@ -212,8 +212,8 @@ def run_morph(rep):
     for tick in range(ITERATIONS):
         # Defines the target as the global center of mass.
         center: tuple[float, float] = (
-            np.mean(agents[:, 0]),
-            np.mean(agents[:, 1]),
+            np.mean(agents[:, AGENT_X]),
+            np.mean(agents[:, AGENT_Y]),
         )
         # start evolve function
         agents, shepherds, max_agents_indices = evolve(
@@ -229,8 +229,8 @@ def run_morph(rep):
         # stop program if all the sheep are within L2 of the center of mass.
         if np.all(
             np.sqrt(
-                (agents[:, 0] - center[0]) ** 2
-                + (agents[:, 1] - center[1]) ** 2
+                (agents[:, AGENT_X] - center[0]) ** 2
+                + (agents[:, AGENT_Y] - center[1]) ** 2
             )
             < l2
         ):  # finish
@@ -293,7 +293,7 @@ def run_morph(rep):
 
 if __name__ == "__main__":
     start = timer()
-    sims: dict = Parallel(n_jobs=THREADS)(
+    sims: list[RunResult] = Parallel(n_jobs=THREADS)(
         delayed(run_morph if MORPHOLOGY else run_target)(seed) for seed in seeds
     )
     end = timer()
@@ -314,14 +314,14 @@ if __name__ == "__main__":
             "w",
             encoding="utf-8",
         ) as f:
-            json.dump(sims, f)
+            json.dump([dataclasses.asdict(sim) for sim in sims], f)
 
         # Prints out result summary.
-        successes = sum(result["success"] for result in sims)
+        successes = sum(result.success for result in sims)
         print(f"Success rate: {successes/REPS}")
 
         # Retrieves all final ticks.
-        final_ticks = [result["final_tick"] for result in sims]
+        final_ticks = [result.final_tick for result in sims]
         print(f"Average final tick: {np.mean(final_ticks)}")
         print(f"Standard deviation: {np.std(final_ticks)}")
         print(f"Minimum final tick: {np.min(final_ticks)}")
