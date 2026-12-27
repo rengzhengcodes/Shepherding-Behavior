@@ -3,10 +3,6 @@ from timeit import default_timer as timer
 from datetime import timedelta
 import numba as nb
 import numpy as np
-# canvas goes first: it silences pygame's import banner.
-from basic import canvas
-import pygame
-from basic import charts as plt
 
 
 ###############################--vision based model--##########################################
@@ -54,6 +50,7 @@ def get_xy_axes(agent_index, projection_agents):
 
 
 def plot_projection(projection_agents, tick):
+    import matplotlib.pyplot as plt
     plt.figure(figsize=(8, 6), dpi=300)
     x = np.linspace(-np.pi, np.pi, 10000)
 
@@ -73,153 +70,78 @@ def plot_projection(projection_agents, tick):
     return
 
 
-FRAME_SIZE = (1200, 900)
-INSET_SIZE = (400, 230)
-COLLECT_AGENT = (135, 206, 235)  # skyblue
-DRIVE_AGENT = (250, 128, 114)  # salmon
-
-
-def _tick_step(span, target=6):
-    raw = span / target
-    magnitude = 10 ** np.floor(np.log10(raw))
-    for multiple in (1, 2, 5, 10):
-        if raw <= multiple * magnitude:
-            return multiple * magnitude
-    return 10 * magnitude
-
-
-def _scene_limits(xy, Target_place_x, Target_place_y, Target_size):
-    """The old axis limits (0 .. target + target size), widened to hold the given (N, 2) positions."""
-    xmin, ymin = 0.0, 0.0
-    xmax, ymax = float(Target_place_x + Target_size), float(Target_place_y + Target_size)
-    xy = np.asarray(xy, dtype=float).reshape(-1, 2)
-    xy = xy[np.isfinite(xy).all(axis=1)]
-    if xy.shape[0] > 0:
-        pad = 10.0
-        xmin, ymin = min(xmin, xy[:, 0].min() - pad), min(ymin, xy[:, 1].min() - pad)
-        xmax, ymax = max(xmax, xy[:, 0].max() + pad), max(ymax, xy[:, 1].max() + pad)
-    return xmin, xmax, ymin, ymax
-
-
-def _new_scene(xmin, xmax, ymin, ymax, size=FRAME_SIZE):
-    """A blank frame with world axes, and the camera that maps onto it."""
-    surface = canvas.new_surface(size)
-    surface.fill(canvas.BACKGROUND)
-    left, top, bottom = 70, 50, 40
-    scale = min((size[0] - 2 * left) / (xmax - xmin), (size[1] - top - bottom) / (ymax - ymin))
-    rect = pygame.Rect(0, top, int((xmax - xmin) * scale), int((ymax - ymin) * scale))
-    rect.centerx = size[0] // 2
-    camera = canvas.Camera(xmin, xmax, ymin, ymax, rect)
-    pygame.draw.rect(surface, (255, 255, 255), rect)
-    step = _tick_step(max(xmax - xmin, ymax - ymin))
-    for value in np.arange(np.ceil(xmin / step) * step, xmax + 1e-9, step):
-        px = camera.to_screen(value, 0)[0]
-        pygame.draw.line(surface, canvas.GRID, (px, rect.top), (px, rect.bottom - 1))
-        canvas.text(surface, f"{value + 0.0:g}", (px, rect.bottom + 6), 18, canvas.TEXT_MUTED, anchor="midtop")
-    for value in np.arange(np.ceil(ymin / step) * step, ymax + 1e-9, step):
-        py = camera.to_screen(0, value)[1]
-        pygame.draw.line(surface, canvas.GRID, (rect.left, py), (rect.right - 1, py))
-        canvas.text(surface, f"{value + 0.0:g}", (rect.left - 8, py), 18, canvas.TEXT_MUTED, anchor="midright")
-    pygame.draw.rect(surface, canvas.TEXT_MUTED, rect, 1)
-    return surface, camera
-
-
 def plot_snapshot_of_vision_field_single(agents, shepherd_x, shepherd_y, shepherd_angle,
                                          shepherd_state, drive_agent_id, collect_agent_id,
-                                         Target_place_x, Target_place_y, Target_size, tick,
-                                         surface=None, camera=None):
-    """Draws the scene as seen around one shepherd and returns the surface.
-
-    Without `surface`/`camera` a new frame is made, showing x, y in [0, target + target size] or
-    as much more as the agents need.
-    """
+                                         Target_place_x, Target_place_y, Target_size, tick):
+    import matplotlib.pyplot as plt
+    # create figure
+    # fig = plt.figure(figsize=(8, 6), dpi=300)
+    # plt.ion()
     N_sheep = agents.shape[0]
-    if surface is None or camera is None:
-        positions = np.vstack((agents[:, :2], [[shepherd_x, shepherd_y]]))
-        surface, camera = _new_scene(*_scene_limits(positions, Target_place_x, Target_place_y, Target_size))
-    agent_size = agents[0, 7] if N_sheep > 0 else 1.0
-    collect_agent_id = int(collect_agent_id)
-    drive_agent_id = int(drive_agent_id)
-
-    old_clip = surface.get_clip()
-    surface.set_clip(old_clip.clip(camera.rect))
-    layer = canvas.alpha_layer(surface)
-    # plot target;
-    canvas.circle(layer, camera, Target_place_x, Target_place_y, Target_size, edge=canvas.TARGET + (128,), width=2)
-    # plot shepherd; drive mode -> red; collect mode -> blue
-    shepherd_color = canvas.SHEPHERD_DRIVE if shepherd_state == 1.0 else canvas.SHEPHERD_COLLECT
-    canvas.circle(layer, camera, shepherd_x, shepherd_y, agent_size, edge=shepherd_color + (220,),
-                  fill=shepherd_color + (90,), min_px=7)
-    surface.blit(layer, (0, 0))
-    canvas.star(surface, camera, Target_place_x, Target_place_y, canvas.TARGET, size_px=8)
-
+    # N_shepherd = shepherd.shape[0]
     # plot sheep
     for index in range(N_sheep):
-        x, y, radius = agents[index, 0], agents[index, 1], agents[index, 7]
+        agent_size = agents[index, 7]
         if agents[index, 21] == 1:
             # staying state
-            canvas.circle(surface, camera, x, y, radius, edge=canvas.SHEEP_STAYING, min_px=2)
+            circles = plt.Circle((agents[index, 0], agents[index, 1]), radius=agent_size, facecolor='none',
+                                 edgecolor='b', alpha=0.8)
         else:
             # moving state
-            fill = None
-            if index == collect_agent_id:
-                fill = COLLECT_AGENT
-            elif index == drive_agent_id:
-                fill = DRIVE_AGENT
-            canvas.circle(surface, camera, x, y, radius, edge=canvas.SHEEP_MOVING, fill=fill,
-                          min_px=2 if fill is None else 4)
-        # add arrow
-        canvas.arrow(surface, camera, x, y, agents[index, 2], canvas.SHEEP_MOVING, length_px=10, head_px=4)
-    # mark the agent;
-    for index in {collect_agent_id, drive_agent_id}:
-        if 0 <= index < N_sheep:
-            canvas.world_text(surface, camera, index, agents[index, 0], agents[index, 1], size=18)
+            if index == int(collect_agent_id):
+                circles = plt.Circle((agents[index, 0], agents[index, 1]), radius=agent_size, facecolor='skyblue',
+                                     edgecolor='g', alpha=0.8)
+            elif index == int(drive_agent_id):
+                circles = plt.Circle((agents[index, 0], agents[index, 1]), radius=agent_size, facecolor='salmon',
+                                     edgecolor='g', alpha=0.8)
+            else:
+                circles = plt.Circle((agents[index, 0], agents[index, 1]), radius=agent_size, facecolor='none',
+                                     edgecolor='g', alpha=0.8)
+        # mark the agent;
+        if index == int(drive_agent_id) or index == int(collect_agent_id):
+            plt.text(agents[index, 0] * 1.05, agents[index, 1] * 1.05, str(index), fontsize=6)
 
-    canvas.arrow(surface, camera, shepherd_x, shepherd_y, shepherd_angle, shepherd_color, length_px=20, width=2,
-                 head_px=6)
+        plt.gca().add_patch(circles)
+    # add arrow
+    plt.quiver(agents[:, 0], agents[:, 1], np.cos(agents[:, 2]), np.sin(agents[:, 2]), headwidth=3, headlength=4,
+               headaxislength=3.5, minshaft=4, minlength=1, color='g', scale_units='inches', scale=10)
+    # plot shepherd;
     if shepherd_state == 1.0:  # drive mode:
-        comment = "Drive agent:" + str(drive_agent_id)
+        plt.text(shepherd_x * 1.05, shepherd_y * 1.05, "Drive agent:" + str(int(drive_agent_id)), fontsize=10)
+        plt.plot(shepherd_x, shepherd_y, marker='o', color='r', markersize=agent_size * 2, alpha=0.2)
+        plt.quiver(shepherd_x, shepherd_y, np.cos(shepherd_angle), np.sin(shepherd_angle), headwidth=3,
+                   headlength=3, headaxislength=3.5, minshaft=4, minlength=1, color='r', scale_units='inches', scale=10)
+        # mark drive agent id;
+        # plt.text(agents[drive_agent_id, 0] * 1.05, agents[drive_agent_id, 1] * 1.05, str(drive_agent_id), fontsize=10)
     else:
-        comment = "Collect agent:" + str(collect_agent_id)
-    canvas.world_text(surface, camera, comment, shepherd_x, shepherd_y, size=22, offset_px=(10, 30))
-    surface.set_clip(old_clip)
+        plt.text(shepherd_x * 1.05, shepherd_y * 1.05, "Collect agent:" + str(int(collect_agent_id)), fontsize=10)
+        plt.plot(shepherd_x, shepherd_y, marker='o', color='b', markersize=agent_size * 2, alpha=0.2)
+        plt.quiver(shepherd_x, shepherd_y, np.cos(shepherd_angle), np.sin(shepherd_angle), headwidth=3,
+                   headlength=3, headaxislength=3.5, minshaft=4, minlength=1, color='b', scale_units='inches', scale=10)
+        # mark collect agent id;
+        # plt.text(agents[collect_agent_id, 0] * 1.05, agents[collect_agent_id, 1] * 1.05, str(drive_agent_id), fontsize=10)
 
+    # plot target;
+    plt.plot(Target_place_x, Target_place_y, "b*")
+    target_circle = plt.Circle((Target_place_x, Target_place_y), radius=Target_size, facecolor='none', edgecolor='b',
+                               alpha=0.5)
+    plt.gca().add_patch(target_circle)
     # plot comments;
-    canvas.text(surface, "N_sheep=" + str(N_sheep) + "_tick = " + str(tick),
-                (camera.rect.centerx, camera.rect.top - 25), 26, canvas.TEXT, anchor="center")
-    return surface
-
-
-def plot_vision_field_inset(agents_projection, target_projection, collect_agent_id, drive_agent_id,
-                            size=INSET_SIZE):
-    """The shepherd's vision field (projection against angle) as a small chart surface."""
-    fig = plt.Figure(0, figsize=(size[0] / 100, size[1] / 100), dpi=100)
-    ax2 = fig.add_subplot(1, 1, 1)
-    # plot agents' projection;
-    x, y1 = get_xy_axes(int(collect_agent_id), agents_projection)
-    ax2.plot(x, y1, color="skyblue")
-    x, y2 = get_xy_axes(int(drive_agent_id), agents_projection)
-    ax2.plot(x, y2, color="salmon")
-    ax2.set_title("Vision field of shepherd", fontsize=10)
-    ax2.set_xlim(xmin=-np.pi, xmax=np.pi)
-    ax2.set_ylim(ymin=0, ymax=1.3)
-    ## plot pos of the center of the mass projection
-    ax2.plot(np.mean(agents_projection[:, 0]), 1.25, "r^")
-    ax2.axvline(np.mean(agents_projection[:, 0]), color='r')
-    # plot target projection, here the value of targe projection is an absolute value;
-    # not relevant to agent heading direction;
-    ax2.plot(target_projection, 1.25, "b*")
-    ax2.axvline(target_projection, color='b')
-    ax2.legend(["C:" + str(int(collect_agent_id)), "D:" + str(int(drive_agent_id))], loc='center left',
-               bbox_to_anchor=(1, 0.5), fontsize=10)
-    return fig.render(size=size)
+    Boundary_x = Target_place_x + Target_size
+    Boundary_y = Target_place_y + Target_size
+    plt.xlim(xmin=0, xmax=Boundary_x)
+    plt.ylim(ymin=0, ymax=Boundary_y)
+    plt.title("N_sheep=" + str(N_sheep) + "_tick = " + str(tick))
+    return
 
 
 def plot_snapshot_of_vision_field_dynamic(Iterations, Data_agents, Data_shepherds, Target_place_x, Target_place_y,
                                           Target_size, interval):
+    import matplotlib.pyplot as plt
+    fig = plt.figure(figsize=(8, 6), dpi=300)
+    plt.ion()
     folder_path = os.getcwd() + "/images/"
-    if not os.path.exists(folder_path):
-        os.makedirs(folder_path)
+    # print(folder_path)
     file_list = os.listdir(folder_path)
     for file_name in file_list:
         file_path = os.path.join(folder_path, file_name)
@@ -228,16 +150,13 @@ def plot_snapshot_of_vision_field_dynamic(Iterations, Data_agents, Data_shepherd
             if file_ext.lower() in ['.png', '.mp4']:
                 os.remove(file_path)
 
-    # One view for the whole sequence, so the frames line up as a video.
-    ticks = np.arange(0, Iterations, interval)
-    positions = np.vstack((Data_agents[:, :2, ticks].transpose(0, 2, 1).reshape(-1, 2),
-                           Data_shepherds[:1, :2, ticks].transpose(0, 2, 1).reshape(-1, 2)))
-    limits = _scene_limits(positions, Target_place_x, Target_place_y, Target_size)
-
     for index in range(0, Iterations, interval):
+        plt.cla()
+        ax = plt.gca()
+        ax.set_aspect("equal", adjustable="box")
         agents = Data_agents[:, :, index]
         shepherd = Data_shepherds[:, :, index]
-        frame, camera = _new_scene(*limits)
+        N_sheep = agents.shape[0]
         shepherd_x = shepherd[0][0]
         shepherd_y = shepherd[0][1]
         shepherd_angle = shepherd[0][2]
@@ -254,15 +173,33 @@ def plot_snapshot_of_vision_field_dynamic(Iterations, Data_agents, Data_shepherd
 
         plot_snapshot_of_vision_field_single(agents, shepherd_x, shepherd_y, shepherd_angle, shepherd_state,
                                              drive_agent_id, collect_agent_id,
-                                             Target_place_x, Target_place_y, Target_size, index,
-                                             surface=frame, camera=camera)
-        # add subplot of vision projection in the lower right corner, where the old inset axes sat;
-        inset = plot_vision_field_inset(agents_projection, target_projection, collect_agent_id, drive_agent_id)
-        scene = frame.get_rect()
-        corner = inset.get_rect(bottomright=(scene.right - 20, scene.bottom - 60))
-        frame.blit(inset, corner)
-        pygame.draw.rect(frame, canvas.TEXT_MUTED, corner, 1)
-        canvas.save(frame, folder_path + str(int(index / interval)) + ".png")
+                                             Target_place_x, Target_place_y, Target_size, index)
+        # add subplot of vision projection;
+        # left, bottom, width, height = 0.166, 0.66, 0.25, 0.16
+        left, bottom, width, height = 0.6, 0.15, 0.18, 0.16
+        ax2 = fig.add_axes([left, bottom, width, height])
+        # plot agents' projection;
+        x, y1 = get_xy_axes(int(collect_agent_id), agents_projection)
+        ax2.plot(x, y1, color="skyblue")
+        x, y2 = get_xy_axes(int(drive_agent_id), agents_projection)
+        ax2.plot(x, y2, color="salmon")
+        ax2.set_title("Vision field of shepherd", fontsize=10)
+        ax2.set_xlim(xmin=-np.pi, xmax=np.pi)
+        ax2.set_ylim(ymin=0, ymax=1.3)
+        ## plot pos of the center of the mass projection
+        ax2.plot(np.mean(agents_projection[:, 0]), 1.25, "r^")
+        plt.axvline(np.mean(agents_projection[:, 0]), color='r')
+        # plot target projection, here the value of targe projection is an absolute value;
+        # not relevant to agent heading direction;
+        ax2.plot(target_projection, 1.25, "b*")
+        plt.axvline(target_projection, color='b')
+        # ax2.legend([i for i in range(N_sheep)], loc='center left', bbox_to_anchor=(1, 0.5), fontsize=4)
+        ax2.legend(["C:" + str(int(collect_agent_id)), "D:" + str(int(drive_agent_id))], loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
+        # ax2.set_axis_off()
+        plt.savefig(folder_path + str(int(index / interval)) + ".png")
+        plt.clf()
+        # plt.axes('off')
+    plt.ioff()
     return
 
 

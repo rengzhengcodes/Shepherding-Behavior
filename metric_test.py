@@ -3,6 +3,7 @@ from timeit import default_timer as timer
 from datetime import timedelta
 import numba as nb
 import numpy as np
+import matplotlib.pyplot as plt
 from basic.initiation import initiate, initiate_shepherd
 from basic.interaction import evolve, make_periodic_boundary
 from basic.save_data import save_data, save_data_L3
@@ -80,6 +81,6 @@ if __name__ == '__main__':
     # Interval = 100
     # plot_snapshot_of_vision_field_dynamic(Final_tick, Data_agents, Data_shepherds, Target_place_x, Target_place_y,
     #                                       Target_size, Interval)
-    draw_dynamic(Final_tick, Data_agents, Data_shepherds, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size, L3, MODE=1)
+    draw_dynamic(Final_tick, Data_agents, Data_shepherds, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size, L3)
     print("N_Shepherd=", N_shepherd, "N_sheep=", N_sheep, "L3=", L3, "Repetition_", Repetition, "Final_tick=",
           Final_tick)

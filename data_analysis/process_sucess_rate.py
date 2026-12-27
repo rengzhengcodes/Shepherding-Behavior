@@ -1,3 +1,4 @@
+import matplotlib.pyplot as plt
 import os, sys
 import numpy as np
 import h5py
@@ -5,9 +6,6 @@ from collections import defaultdict
 from timeit import default_timer as timer
 from datetime import timedelta
 import glob
-
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from basic import charts as plt
 
 
 def plot_multi_states(shepherd_state):

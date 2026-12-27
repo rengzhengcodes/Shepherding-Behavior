@@ -1,9 +1,7 @@
-import os, sys
+import matplotlib.pyplot as plt
 import numpy as np
+import os
 import h5py
-
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from basic import charts as plt
 
 
 def Get_final_tick(file_name):

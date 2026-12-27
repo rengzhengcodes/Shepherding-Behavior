@@ -1,87 +1,68 @@
-"""Interactive PyGame interface for the shepherding simulation.
-
-    python play.py                                   # live simulation, test.py's defaults
-    python play.py --sheep 100 --shepherds 3 --mode 2 --target
-    python play.py --replay data/run.hdf5            # play back a file from basic.save_data
-    python play.py --frames 500 --screenshot out.png # no window: step, save one frame, exit
-"""
+"""Runs one simulation in a PyGame window: python play.py [--sheep N] [--shepherds N] [--mode M] [--target]"""
 import argparse
+import random
 
+import numba as nb
+import numpy as np
 from basic import MODE, MORPHOLOGY
-from basic.viewer import LiveSimulation, Replay, Viewer
+from basic.draw import run_window
+from basic.initiation import initiate, initiate_shepherd
+from basic.interaction import evolve
+
+# Same setup as test.py.
+Space_x = 150
+Space_y = 150
+Target_place_x = 400
+Target_place_y = 400
+Target_size = 125  # radius
+Boundary_x = Target_place_x + Target_size + 300
+Boundary_y = Target_place_y + Target_size + 300
+TICK = 1000
+Iterations = 200000
 
 
-def window_size(text):
-    try:
-        width, height = (int(part) for part in text.lower().split("x"))
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"expected WIDTHxHEIGHT, got '{text}'")
-    if width < 1 or height < 1:
-        raise argparse.ArgumentTypeError("the window size must be positive")
-    return width, height
+@nb.jit(nopython=True)
+def seed_run(seed):
+    random.seed(seed)
+    np.random.seed(seed)
 
 
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Interactive viewer for the shepherding simulation.")
-    parser.add_argument("--sheep", type=int, default=300, help="number of sheep (default: 300)")
-    parser.add_argument("--shepherds", type=int, default=6, help="number of shepherds (default: 6)")
-    parser.add_argument("--mode", type=int, choices=(1, 2, 3, 4), default=None,
-                        help=f"shepherd behaviour (default: {MODE}, or the mode in a replay's file name)")
-    experiment = parser.add_mutually_exclusive_group()
-    experiment.add_argument("--morphology", dest="morphology", action="store_true", default=MORPHOLOGY,
-                            help="gather the flock around its own centre of mass"
-                                 + (" (default)" if MORPHOLOGY else ""))
-    experiment.add_argument("--target", dest="morphology", action="store_false",
-                            help="drive the flock into the fixed target area"
-                                 + ("" if MORPHOLOGY else " (default)"))
-    parser.add_argument("--seed", type=int, default=None, help="random seed (default: a new one each run)")
-    parser.add_argument("--warmup", type=int, default=1000,
-                        help="flocking ticks before the shepherds are introduced (default: 1000)")
-    parser.add_argument("--replay", metavar="FILE.hdf5", default=None,
-                        help="play back a recording instead of simulating")
-    parser.add_argument("--speed", type=int, default=20, help="simulation ticks per frame (default: 20)")
-    parser.add_argument("--size", type=window_size, default=(1280, 800), metavar="WxH",
-                        help="window size (default: 1280x800)")
-    parser.add_argument("--screenshot", metavar="PATH", default=None,
-                        help="no window: save one frame to PATH and exit")
-    parser.add_argument("--frames", type=int, default=None, metavar="N",
-                        help="no window: step N ticks (after the warm-up) before --screenshot, then exit")
-    parser.add_argument("--record", metavar="DIR", default=None,
-                        help="save a PNG to DIR every --record-every ticks while running")
-    parser.add_argument("--record-every", type=int, default=100, metavar="K",
-                        help="ticks between recorded frames (default: 100)")
-    args = parser.parse_args(argv)
-    for name in ("sheep", "shepherds", "speed", "record_every"):
-        if getattr(args, name) < 1:
-            parser.error(f"--{name.replace('_', '-')} must be at least 1")
-    if args.warmup < 0 or (args.frames is not None and args.frames < 0):
-        parser.error("--warmup and --frames cannot be negative")
-    return args
+def simulate(N_sheep, N_shepherd, mode, morphology):
+    """Yields the state after every tick, following run_morph / run_target in test.py."""
+    L3 = np.sqrt(N_sheep / N_shepherd) * 5
+    L2 = 10 * (np.sqrt(N_sheep)) * 2 / 3
+    target_x, target_y, target_size = Target_place_x, Target_place_y, Target_size
+    agents = initiate(N_sheep, N_shepherd, Space_x, Space_y, Target_size)
+    shepherd = initiate_shepherd(0, N_shepherd, L3)
+    for tick in range(-TICK, Iterations):
+        if tick == 0:
+            # The self-organized flocking is over, the shepherds come in.
+            shepherd = initiate_shepherd(N_shepherd, N_sheep, L3)
+        if morphology:
+            # Defines the target as the global center of mass.
+            target_x, target_y = np.mean(agents[:, 0]), np.mean(agents[:, 1])
+            target_size = L2 if tick >= 0 else Target_size
+        agents, shepherd, _ = evolve(agents, shepherd, target_x, target_y, target_size, MODE=mode)
+        if not morphology:
+            done = np.sum(agents[:, 21]) == N_sheep
+        else:
+            done = bool(np.all(np.sqrt((agents[:, 0] - target_x) ** 2 + (agents[:, 1] - target_y) ** 2) < L2))
+        done = done and tick >= 0
+        caption = f"Mode {mode} | " + ("flocking" if tick < 0 else f"tick {tick}") + (" | finished" if done else "")
+        yield agents, shepherd, target_x, target_y, target_size, caption
+        if done:
+            return
 
 
-def main(argv=None):
-    args = parse_args(argv)
-    if args.replay is not None:
-        options = {"morphology": args.morphology}
-        if args.mode is not None:
-            options["mode"] = args.mode
-        source = Replay.from_hdf5(args.replay, **options)
-    else:
-        source = LiveSimulation(args.sheep, args.shepherds, mode=MODE if args.mode is None else args.mode,
-                                morphology=args.morphology, seed=args.seed, warmup=args.warmup, prepare=False)
-    viewer = Viewer(source, size=args.size, speed=args.speed, record_dir=args.record,
-                    record_every=args.record_every)
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sheep", type=int, default=300)
+    parser.add_argument("--shepherds", type=int, default=6)
+    parser.add_argument("--mode", type=int, choices=[1, 2, 3, 4], default=MODE)
+    parser.add_argument("--target", action="store_true", default=not MORPHOLOGY,
+                        help="drive the flock to the fixed target instead of gathering it")
+    parser.add_argument("--seed", type=int, default=0)
+    args = parser.parse_args()
 
-    if args.screenshot is not None or args.frames is not None:
-        if args.replay is None:
-            print("Compiling...", flush=True)
-        path = viewer.run_headless(args.frames or 0, args.screenshot)
-        print(f"Stopped at tick {source.tick}: {source.arrived} / {source.N_sheep} sheep arrived")
-        if path is not None:
-            print(f"Saved {path}")
-        return
-    viewer.run()
-
-
-if __name__ == "__main__":
-    main()
+    seed_run(args.seed)
+    run_window(simulate(args.sheep, args.shepherds, args.mode, not args.target), Boundary_x, Boundary_y, args.mode)

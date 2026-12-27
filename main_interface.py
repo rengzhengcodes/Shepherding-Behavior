@@ -6,8 +6,9 @@
 import os, sys
 import numba as nb
 import numpy as np
+import matplotlib.pyplot as plt
 from basic.initiation import initiate, initiate_shepherd
-from basic.interaction import evolve, make_periodic_boundary
+from basic.interaction import evolve, make_preodic_boundary
 from basic.save_data import save_data, save_data_L3
 from basic.draw import draw_single, draw_dynamic, plot_snapshot
 from basic.create_network import create_metric_network, create_topological_network
@@ -77,10 +78,10 @@ if __name__ == '__main__':
             # print("topological_network:", topological_network)
             # print("metric_network:", metric_network)
 
-        # draw_dynamic(Final_tick, Data_agents, Data_shepherds, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size, L3, MODE=1)
+        # draw_dynamic(Final_tick, Data_agents, Data_shepherds, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size)
         # print("N_Shepherd=", N_shepherd, "N_sheep=", N_sheep,"Repetition=", Repetition,  "Final_tick=", Final_tick)
 
         # print("L0=", shepherd[0][3], "L1=", shepherd[0][5], "L2=", shepherd[0][12], "L3=", shepherd[0][19])
-        # plot_snapshot(Final_tick, agents, shepherd, Repetition, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size, MODE=1)
+        # plot_snapshot(Final_tick, agents, shepherd, Repetition, Boundary_x, Boundary_y, Target_place_x, Target_place_y,Target_size)
         # save_data(N_sheep, N_shepherd, Repetition, Final_tick, Data_agents, Data_shepherds)
         save_data_L3(N_sheep, N_shepherd, Repetition, Final_tick, Data_agents, Data_shepherds, L3)
