@@ -10,7 +10,6 @@ from basic.save_data import save_data, save_data_L3
 from basic.draw import draw_single, draw_dynamic
 from basic.vision_functions import (
     drive_the_herd_using_vision,
-    plot_snapshot_of_vision_field_dynamic,
 )
 from basic.columns import (
     AGENT_STATE,

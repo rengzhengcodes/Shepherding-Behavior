@@ -14,7 +14,6 @@ from basic.create_network import (
 )
 from basic.vision_functions import (
     drive_the_herd_using_vision,
-    plot_snapshot_of_vision_field_dynamic,
 )
 from basic.columns import (
     AGENT_STATE,
