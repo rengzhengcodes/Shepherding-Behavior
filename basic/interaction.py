@@ -720,6 +720,15 @@ def keep_distance_from_other_shepherd(shepherd):
     return distance_other_shepherd, angle_other_shepherd
 
 
+# Modes 3 and 4 drive by the hull a shepherd sees: of the whole flock, or in
+# mode 4 of the nearest sub-flock. Same arguments, same seven results.
+drive_the_herd_using_seen_hull = (
+    drive_the_herd_using_subflock_convex_hulls
+    if MODE == 4
+    else drive_the_herd_using_visible_convex_hull
+)
+
+
 @nb.jit(nopython=True)
 def herd(agents, shepherd, target_place_x, target_place_y):
     max_agents_indexes = np.zeros(
@@ -727,7 +736,8 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     )  # record the furthest agent index
 
     # Nothing is moving, so there is nothing to herd. Simulation should end here in the target condition.
-    if np.count_nonzero(agents[:, AGENT_STATE] == 0) == 0:
+    num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
+    if num_agents_moving == 0:
         return shepherd, max_agents_indexes
 
     l0 = shepherd[0][SHEPHERD_L0]
@@ -747,8 +757,8 @@ def herd(agents, shepherd, target_place_x, target_place_y):
     match MODE:
         case 0 | 1:
             # first get the position of the center of the mass
-            num_agents_moving, center_of_mass_x, center_of_mass_y = (
-                calculate_mass_center(agents)
+            _, center_of_mass_x, center_of_mass_y = calculate_mass_center(
+                agents
             )
         case 2:
             # Reset hull status.
@@ -769,47 +779,25 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             # Sets the hull items in their CCW order.
             agents[hull, AGENT_HULL_ORDER] = np.arange(1, hull.shape[0] + 1)
 
-            # Finds the center of the hull.
-            num_agents_moving, center_of_hull_x, center_of_hull_y = (
-                np.count_nonzero(agents[:, AGENT_STATE] == 0),
-                np.mean(agents[hull, AGENT_X]),
-                np.mean(agents[hull, AGENT_Y]),
-            )
-            # Proxy for code concision later.
-            center_of_mass_x, center_of_mass_y = (
-                center_of_hull_x,
-                center_of_hull_y,
-            )
-        case 3:
+            # The center of the hull stands in for the center of mass.
+            center_of_mass_x = np.mean(agents[hull, AGENT_X])
+            center_of_mass_y = np.mean(agents[hull, AGENT_Y])
+        case 3 | 4:
             # Reset hull status.
             agents[:, AGENT_HULL_ORDER] = 0
             # Resets who is visible to the shepherd, must be done outside of loop
             # or else each shepherd erases information for all other shepherds in this
             # call of herd.
             agents[:, AGENT_SEEN_BY] = 0.0
-            # Sets center of mass values for error handling.
-            center_of_mass_x, center_of_mass_y = None, None
-            # Sets the number of moving agents.
-            num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
-        case 4:
-            # Reset hull status.
-            agents[:, AGENT_HULL_ORDER] = 0
-            # Resets who is visible to the shepherd, must be done outside of loop
-            # or else each shepherd erases information for all other shepherds in this
-            # call of herd.
-            agents[:, AGENT_SEEN_BY] = 0.0
-            # Sets center of mass values for error handling.
-            center_of_mass_x, center_of_mass_y = None, None
-            # Sets the number of moving agents.
-            num_agents_moving = np.count_nonzero(agents[:, AGENT_STATE] == 0)
-            # Resets the flock membership.
-            identify_flocks(
-                agents,
-                max(
-                    agents[0][AGENT_REPULSION_DISTANCE],
-                    agents[0][AGENT_ATTRACTION_DISTANCE],
-                ),
-            )
+            if MODE == 4:
+                # Resets the flock membership.
+                identify_flocks(
+                    agents,
+                    max(
+                        agents[0][AGENT_REPULSION_DISTANCE],
+                        agents[0][AGENT_ATTRACTION_DISTANCE],
+                    ),
+                )
         case _:
             raise NotImplementedError(
                 f"Mode {MODE} does not have pre-processing implemented."
@@ -839,6 +827,27 @@ def herd(agents, shepherd, target_place_x, target_place_y):
         f_y_other_shepherd = distance_other_shepherd[shepherd_index] * np.sin(
             angle_other_shepherd[shepherd_index]
         )
+
+        match MODE:
+            case 3 | 4:
+                # Drive and collect mode both need the hull this shepherd
+                # sees; its center stands in for the center of mass.
+                (
+                    drive_point_x,
+                    drive_point_y,
+                    drive_force_x,
+                    drive_force_y,
+                    center_of_mass_x,
+                    center_of_mass_y,
+                    visible_hull,
+                ) = drive_the_herd_using_seen_hull(
+                    agents,
+                    shepherd_x,
+                    shepherd_y,
+                    shepherd_index,
+                    target_place_x,
+                    target_place_y,
+                )
 
         # drive_mode: attract by the mass center and the target, repulsion from other shepherd;
         if shepherd[shepherd_index][SHEPHERD_STATE] == 1.0:
@@ -892,54 +901,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                         target_place_x,
                         target_place_y,
                     )
-                case 3:
-                    # using visible convex hull
-                    (
-                        drive_point_x,
-                        drive_point_y,
-                        drive_force_x,
-                        drive_force_y,
-                        center_of_hull_x,
-                        center_of_hull_y,
-                        visible_hull,
-                    ) = drive_the_herd_using_visible_convex_hull(
-                        agents,
-                        shepherd_x,
-                        shepherd_y,
-                        shepherd_index,
-                        target_place_x,
-                        target_place_y,
-                    )
-                    center_of_mass_x, center_of_mass_y = (
-                        center_of_hull_x,
-                        center_of_hull_y,
-                    )
-                case 4:
-                    # using subflock convex hulls
-                    (
-                        drive_point_x,
-                        drive_point_y,
-                        drive_force_x,
-                        drive_force_y,
-                        center_of_hull_x,
-                        center_of_hull_y,
-                        visible_hulls_section,
-                    ) = drive_the_herd_using_subflock_convex_hulls(
-                        agents,
-                        shepherd_x,
-                        shepherd_y,
-                        shepherd_index,
-                        target_place_x,
-                        target_place_y,
-                    )
-                    center_of_mass_x, center_of_mass_y = (
-                        center_of_hull_x,
-                        center_of_hull_y,
-                    )
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have drive mode implemented."
-                    )
 
             # calculate the attraction force from the target;
             distance_shepherd_target, angle_shepherd_target = (
@@ -974,7 +935,7 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                         )
                     )
 
-                case 3:
+                case 3 | 4:
                     max_agent_index, r_agent, max_angle_target_to_agent = (
                         get_furthest_agent(
                             agents[visible_hull],
@@ -986,36 +947,14 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     )
                     # Converts max agent index in visible hull to the original index.
                     max_agent_index = visible_hull[max_agent_index]
-                case 4:
-                    max_agent_index, r_agent, max_angle_target_to_agent = (
-                        get_furthest_agent(
-                            agents[visible_hulls_section],
-                            shepherd_x,
-                            shepherd_y,
-                            target_place_x,
-                            target_place_y,
-                        )
-                    )
-                    # Converts max agent index in visible hull to the original index.
-                    max_agent_index = visible_hulls_section[max_agent_index]
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have furthest agent identification implemented."
-                    )
 
             match MODE:
                 case 1:
                     # max_angle_target_to_agent +: clockwise, -: anti-clockwise; threshold = np.pi/3
-                    if (
+                    strays = (
                         np.absolute(max_angle_target_to_agent)
                         > Angle_Threshold_Collection
-                    ) and (agents[max_agent_index][AGENT_STATE] == 0.0):
-                        # collect_mode = true
-                        shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
-                        # lock the ID of the furthest agent for the collect mode;
-                        shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT] = int(
-                            max_agent_index
-                        )
+                    )
                 case 0 | 2 | 3 | 4:
                     agent_x = agents[int(max_agent_index)][AGENT_X]
                     agent_y = agents[int(max_agent_index)][AGENT_Y]
@@ -1025,24 +964,13 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                             agent_x, agent_y, center_of_mass_x, center_of_mass_y
                         )
                     )
-                    # switch to the collect mode if the furthest agent are far enough from the center,
-                    # and moving outside the target circle;
-                    if (distance_agent_mass > d_furthest) and (
-                        agents[max_agent_index][AGENT_STATE] == 0.0
-                    ):
-                        # collect_mode = true
-                        shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
-                        # lock the ID of the furthest agent for the collect mode;
-                        shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT] = int(
-                            max_agent_index
-                        )
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have collect agent identification implemented."
-                    )
+                    strays = distance_agent_mass > d_furthest
 
-            # if the drive agent is staying, then switch to collect mode:  ??? to be checked;
-            if agents[current_drive_agent_id][AGENT_STATE]:
+            # switch to collect mode if the furthest agent strays while moving,
+            # or if the drive agent is staying:  ??? to be checked;
+            if (
+                strays and agents[max_agent_index][AGENT_STATE] == 0.0
+            ) or agents[current_drive_agent_id][AGENT_STATE]:
                 # collect_mode = true
                 shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
                 # lock the ID of the furthest agent for the collect mode;
@@ -1057,7 +985,7 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             agent_y = agents[int(collect_agent_id)][AGENT_Y]
 
             match MODE:
-                case 1:
+                case 1 | 3 | 4:
                     # attract by the furthest agent out of FOV;
                     # using target place: x/y;
                     collect_point_x, collect_point_y, force_x, force_y = (
@@ -1070,74 +998,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                             target_place_y,
                             l0,
                         )
-                    )
-                case 3:
-                    # using visible convex hull
-                    (
-                        _,
-                        _,
-                        _,
-                        _,
-                        center_of_hull_x,
-                        center_of_hull_y,
-                        visible_hull,
-                    ) = drive_the_herd_using_visible_convex_hull(
-                        agents,
-                        shepherd_x,
-                        shepherd_y,
-                        shepherd_index,
-                        target_place_x,
-                        target_place_y,
-                    )
-                    collect_point_x, collect_point_y, force_x, force_y = (
-                        collect_furthest_agent(
-                            agent_x,
-                            agent_y,
-                            shepherd_x,
-                            shepherd_y,
-                            target_place_x,
-                            target_place_y,
-                            l0,
-                        )
-                    )
-                    # Aliased for code concision.
-                    center_of_mass_x, center_of_mass_y = (
-                        center_of_hull_x,
-                        center_of_hull_y,
-                    )
-                case 4:
-                    # using subflock convex hulls
-                    (
-                        _,
-                        _,
-                        _,
-                        _,
-                        center_of_hull_x,
-                        center_of_hull_y,
-                        visible_hulls_section,
-                    ) = drive_the_herd_using_subflock_convex_hulls(
-                        agents,
-                        shepherd_x,
-                        shepherd_y,
-                        shepherd_index,
-                        target_place_x,
-                        target_place_y,
-                    )
-                    collect_point_x, collect_point_y, force_x, force_y = (
-                        collect_furthest_agent(
-                            agent_x,
-                            agent_y,
-                            shepherd_x,
-                            shepherd_y,
-                            target_place_x,
-                            target_place_y,
-                            l0,
-                        )
-                    )
-                    # Aliased for code concision.
-                    center_of_mass_x, center_of_mass_y = (
-                        center_of_hull_x,
-                        center_of_hull_y,
                     )
                 case 0 | 2:
                     # attract by the furthest agent;
@@ -1152,10 +1012,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                             center_of_mass_y,
                             l0,
                         )
-                    )
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have collect mode implemented."
                     )
 
             # repulsion from other shepherd and attraction from the furthest agent;
@@ -1183,35 +1039,14 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     angle_difference_agent_mass = collect_the_herd_using_vision(
                         collect_agent_id, agents, shepherd_x, shepherd_y
                     )
-                    if (angle_difference_agent_mass <= np.pi / 3) or (
-                        agents[
-                            int(
-                                shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT]
-                            )
-                        ][AGENT_STATE]
-                        == 1.0
-                    ):
-                        shepherd[shepherd_index][
-                            SHEPHERD_STATE
-                        ] = 1.0  # drive_mode_true
+                    close = angle_difference_agent_mass <= np.pi / 3
                 case 0 | 2 | 3 | 4:
                     # if the agent is closer enough to the center or the agents are staying inside the circle;
-                    if (
-                        distance_agent_mass <= d_furthest
-                        or agents[
-                            int(
-                                shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT]
-                            )
-                        ][AGENT_STATE]
-                        == 1.0
-                    ):
-                        shepherd[shepherd_index][
-                            SHEPHERD_STATE
-                        ] = 1.0  # drive_mode_true
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have a way to exit collect mode."
-                    )
+                    close = distance_agent_mass <= d_furthest
+            if close or agents[int(collect_agent_id)][AGENT_STATE] == 1.0:
+                shepherd[shepherd_index][
+                    SHEPHERD_STATE
+                ] = 1.0  # drive_mode_true
 
         # calculate the linear speed and angular speed;
         v_dot = F_x * np.cos(shepherd_angle) + F_y * np.sin(
