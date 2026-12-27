@@ -4,10 +4,9 @@ import random
 
 import numba as nb
 import numpy as np
+import basic
 from basic import MODE, MORPHOLOGY
 from basic.draw import run_window
-from basic.initiation import initiate, initiate_shepherd
-from basic.interaction import evolve
 
 # Same setup as test.py.
 Space_x = 150
@@ -29,6 +28,12 @@ def seed_run(seed):
 
 def simulate(N_sheep, N_shepherd, mode, morphology):
     """Yields the state after every tick, following run_morph / run_target in test.py."""
+    # The simulation reads MORPHOLOGY when it is imported and numba compiles it in,
+    # so the choice of experiment has to be made before these imports.
+    basic.MORPHOLOGY = morphology
+    from basic.initiation import initiate, initiate_shepherd
+    from basic.interaction import evolve
+
     L3 = np.sqrt(N_sheep / N_shepherd) * 5
     L2 = 10 * (np.sqrt(N_sheep)) * 2 / 3
     target_x, target_y, target_size = Target_place_x, Target_place_y, Target_size
