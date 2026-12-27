@@ -6,6 +6,7 @@ from scipy.spatial import ConvexHull
 from basic.vision_functions import (
     drive_the_herd_using_vision,
     collect_the_herd_using_vision,
+    get_relative_distance_angle,
 )
 from . import MODE, MORPHOLOGY
 from basic.columns import (
@@ -67,45 +68,15 @@ def reflect_angle(angle):  # [-2pi, 2pi]
 
 
 @nb.jit(nopython=True)
-def get_attraction_force(agents):
-    num_att = np.zeros(agents.shape[0])
-    f_attraction_x = np.zeros(agents.shape[0])
-    f_attraction_y = np.zeros(agents.shape[0])
-    for agent_index in range(agents.shape[0]):
-        neighbor_num = 0
-        r_x = 0
-        r_y = 0
-        x_i = agents[agent_index][AGENT_X]
-        y_i = agents[agent_index][AGENT_Y]
-        for neighbor_index in range(agents.shape[0]):
-            if (
-                agent_index != neighbor_index
-            ):  # and (map_att[agent_index, neighbor_index] == 1)
-                x_j = agents[neighbor_index][AGENT_X]
-                y_j = agents[neighbor_index][AGENT_Y]
-                distance = np.sqrt((x_i - x_j) ** 2 + (y_i - y_j) ** 2)
-                if (distance >= agents[0][AGENT_REPULSION_DISTANCE]) and (
-                    distance <= agents[0][AGENT_ATTRACTION_DISTANCE]
-                ):
-                    neighbor_num = neighbor_num + 1
-                    r_x = r_x + (x_j - x_i) / distance  # unit vector
-                    r_y = r_y + (y_j - y_i) / distance  # unit vector
-        num_att[agent_index] = neighbor_num
-        f_attraction_x[agent_index] = r_x
-        f_attraction_y[agent_index] = r_y
-
-    return num_att, f_attraction_x, f_attraction_y
-
-
-@nb.jit(nopython=True)
-def get_repulsion_force(agents):
+def get_agent_forces(agents):
+    # Sums of unit vectors: away from each sheep within the repulsion
+    # distance, towards each sheep between that and the attraction distance.
     num_avoid = np.zeros(agents.shape[0])
     f_avoid_x = np.zeros(agents.shape[0])
     f_avoid_y = np.zeros(agents.shape[0])
+    f_attraction_x = np.zeros(agents.shape[0])
+    f_attraction_y = np.zeros(agents.shape[0])
     for agent_index in range(agents.shape[0]):
-        neighbor_num = 0
-        r_x = 0
-        r_y = 0
         x_i = agents[agent_index][AGENT_X]
         y_i = agents[agent_index][AGENT_Y]
         for neighbor_index in range(agents.shape[0]):
@@ -113,17 +84,18 @@ def get_repulsion_force(agents):
                 x_j = agents[neighbor_index][AGENT_X]
                 y_j = agents[neighbor_index][AGENT_Y]
                 distance = np.sqrt((x_i - x_j) ** 2 + (y_i - y_j) ** 2)
-                if (
-                    distance <= agents[0][AGENT_REPULSION_DISTANCE]
-                ):  # R_repulsion
-                    neighbor_num = neighbor_num + 1
-                    r_x = r_x + (x_i - x_j) / distance  # unit vector
-                    r_y = r_y + (y_i - y_j) / distance  # unit vector
-        num_avoid[agent_index] = neighbor_num
-        f_avoid_x[agent_index] = r_x
-        f_avoid_y[agent_index] = r_y
+                if distance <= agents[0][AGENT_REPULSION_DISTANCE]:
+                    num_avoid[agent_index] += 1
+                    f_avoid_x[agent_index] += (x_i - x_j) / distance
+                    f_avoid_y[agent_index] += (y_i - y_j) / distance
+                # Not elif: a sheep at the repulsion distance counts for both.
+                if (distance >= agents[0][AGENT_REPULSION_DISTANCE]) and (
+                    distance <= agents[0][AGENT_ATTRACTION_DISTANCE]
+                ):
+                    f_attraction_x[agent_index] += (x_j - x_i) / distance
+                    f_attraction_y[agent_index] += (y_j - y_i) / distance
 
-    return num_avoid, f_avoid_x, f_avoid_y
+    return num_avoid, f_avoid_x, f_avoid_y, f_attraction_x, f_attraction_y
 
 
 @nb.jit(nopython=True)
@@ -187,10 +159,10 @@ def update(agents, shepherd, target_x, target_y):
     tick_time = agents[0][AGENT_TICK_TIME]  # tick_time
     max_turning_angle = agents[0][AGENT_MAX_TURNING_RATE]  # np.pi*2/3
 
-    # calculate agent-agent repulsion force
-    num_avoid, f_avoid_x, f_avoid_y = get_repulsion_force(agents)
-    # calculate agent-agent attraction force
-    num_att, f_attraction_x, f_attraction_y = get_attraction_force(agents)
+    # calculate agent-agent repulsion and attraction forces
+    num_avoid, f_avoid_x, f_avoid_y, f_attraction_x, f_attraction_y = (
+        get_agent_forces(agents)
+    )
     # calculate agent-shepherd repulsion force
     num_shepherd_avoid, f_shepherd_force_x, f_shepherd_force_y = (
         get_shepherd_force(agents, shepherd)
@@ -228,15 +200,10 @@ def update(agents, shepherd, target_x, target_y):
             f_x = np.cos(angle_agent_target) * distance_agent_target * 0.1
             f_y = np.sin(angle_agent_target) * distance_agent_target * 0.1
 
-        v_dot = f_x * np.cos(agents[agent_index][AGENT_ANGLE]) + f_y * np.sin(
-            agents[agent_index][AGENT_ANGLE]
-        )
-        w_dot = (
-            -f_x * np.sin(agents[agent_index][AGENT_ANGLE])
-            + f_y * np.cos(agents[agent_index][AGENT_ANGLE])
-        ) * (
-            1 / v0
-        )  # inertia
+        angle = agents[agent_index][AGENT_ANGLE]
+        v_dot = f_x * np.cos(angle) + f_y * np.sin(angle)
+        # inertia
+        w_dot = (-f_x * np.sin(angle) + f_y * np.cos(angle)) * (1 / v0)
 
         w_dot = min(w_dot, max_turning_angle)
         w_dot = max(w_dot, -max_turning_angle)
@@ -245,31 +212,16 @@ def update(agents, shepherd, target_x, target_y):
 
         agents[agent_index][AGENT_X] = (
             agents[agent_index][AGENT_X]
-            + (v0 + v_dot)
-            * np.cos(agents[agent_index][AGENT_ANGLE])
-            * tick_time
+            + (v0 + v_dot) * np.cos(angle) * tick_time
         )
         agents[agent_index][AGENT_Y] = (
             agents[agent_index][AGENT_Y]
-            + (v0 + v_dot)
-            * np.sin(agents[agent_index][AGENT_ANGLE])
-            * tick_time
+            + (v0 + v_dot) * np.sin(angle) * tick_time
         )
         agents[agent_index][AGENT_ANGLE] = transform_angle(
-            agents[agent_index][AGENT_ANGLE] + (w_dot + Dr) * tick_time
+            angle + (w_dot + Dr) * tick_time
         )
     return agents
-
-
-@nb.jit(nopython=True)
-def get_relative_distance_angle(
-    vector_head_x, vector_head_y, vector_end_x, vector_end_y
-):
-    r_x = vector_head_x - vector_end_x
-    r_y = vector_head_y - vector_end_y
-    r_length = np.sqrt(r_x**2 + r_y**2)
-    r_angle = np.arctan2(r_y, r_x)  # range[-pi, pi]
-    return r_length, r_angle
 
 
 @nb.jit(nopython=True)
@@ -354,6 +306,14 @@ def calculate_mass_center(agents):
 
 
 @nb.jit(nopython=True)
+def drive_distance(num_agents, scale):
+    # L1: how far the drive point is from the center of the sheep counted.
+    if num_agents >= 10:
+        return (2 / 3) * np.sqrt(num_agents) * scale
+    return 15.0
+
+
+@nb.jit(nopython=True)
 def drive_the_herd_using_convex_hull(
     agents, shepherd_x, shepherd_y, target_place_x, target_place_y
 ):
@@ -364,37 +324,17 @@ def drive_the_herd_using_convex_hull(
     center_of_hull_x = np.mean(agents[hull, AGENT_X])
     center_of_hull_y = np.mean(agents[hull, AGENT_Y])
 
-    # calculate the distance, angle between the center of the mass and the shepherd;
-    _, angle_mass_target = get_relative_distance_angle(
-        center_of_hull_x, center_of_hull_y, target_place_x, target_place_y
-    )
-
-    # update the safe drive distance to the center according to the CURRENT num of moving agents,
-    # initial parameter of shepherd swarm[:,5];
     num_agents_moving = agents[agents[:, AGENT_STATE] == 0].shape[0]
-    if num_agents_moving >= 10:
-        l1_new = (2 / 3) * np.sqrt(num_agents_moving) * 10  # 7.5
-    else:
-        l1_new = 15
-
-    # L1: drive point: from shepherd to mass center
-    # angle_mass_target: from the target place to the mass
-    drive_point_x = center_of_hull_x + l1_new * np.cos(angle_mass_target)
-    drive_point_y = center_of_hull_y + l1_new * np.sin(angle_mass_target)
-
-    # the shepherd should be attracted by the drive point
-    distance_drive_herd, angle_drive_herd = get_relative_distance_angle(
-        drive_point_x, drive_point_y, shepherd_x, shepherd_y
+    # As for a collected sheep: the drive point is L1 behind the center.
+    return collect_furthest_agent(
+        center_of_hull_x,
+        center_of_hull_y,
+        shepherd_x,
+        shepherd_y,
+        target_place_x,
+        target_place_y,
+        drive_distance(num_agents_moving, 10),
     )
-
-    # the drive force is linear to the distance between the shepherd and the drive point;
-    force_x = distance_drive_herd * np.cos(
-        angle_drive_herd
-    )  # angle_drive_herd: from shepherd to drive point;
-    force_y = distance_drive_herd * np.sin(angle_drive_herd)  #
-    # !!! Attention: the vector (force_x, force_y) is not unit;
-
-    return drive_point_x, drive_point_y, force_x, force_y
 
 
 @nb.jit(nopython=True)
@@ -463,35 +403,17 @@ def drive_the_herd_using_visible_convex_hull(
     center_of_hull_x = np.mean(agents[visible_hull, AGENT_X])
     center_of_hull_y = np.mean(agents[visible_hull, AGENT_Y])
 
-    # calculate the distance, angle between the center of the mass and the shepherd;
-    _, angle_mass_target = get_relative_distance_angle(
-        center_of_hull_x, center_of_hull_y, target_place_x, target_place_y
-    )
-
-    # update the safe drive distance to the center according to the CURRENT num of moving agents,
-    # initial parameter of shepherd swarm[:,5];
     num_agents_moving = agents[agents[:, AGENT_STATE] == 0].shape[0]
-    if num_agents_moving >= 10:
-        l1_new = (2 / 3) * np.sqrt(num_agents_moving) * 2  # 7.5
-    else:
-        l1_new = 15
-
-    # L1: drive point: from shepherd to mass center
-    # angle_mass_target: from the target place to the mass
-    drive_point_x = center_of_hull_x + l1_new * np.cos(angle_mass_target)
-    drive_point_y = center_of_hull_y + l1_new * np.sin(angle_mass_target)
-
-    # the shepherd should be attracted by the drive point
-    distance_drive_herd, angle_drive_herd = get_relative_distance_angle(
-        drive_point_x, drive_point_y, shepherd_x, shepherd_y
+    # As for a collected sheep: the drive point is L1 behind the center.
+    drive_point_x, drive_point_y, force_x, force_y = collect_furthest_agent(
+        center_of_hull_x,
+        center_of_hull_y,
+        shepherd_x,
+        shepherd_y,
+        target_place_x,
+        target_place_y,
+        drive_distance(num_agents_moving, 2),
     )
-
-    # the drive force is linear to the distance between the shepherd and the drive point;
-    force_x = distance_drive_herd * np.cos(
-        angle_drive_herd
-    )  # angle_drive_herd: from shepherd to drive point;
-    force_y = distance_drive_herd * np.sin(angle_drive_herd)  #
-    # !!! Attention: the vector (force_x, force_y) is not unit;
 
     return (
         drive_point_x,
@@ -609,35 +531,17 @@ def drive_the_herd_using_subflock_convex_hulls(
     center_of_hull_x = np.mean(agents[visible_hulls_section, AGENT_X])
     center_of_hull_y = np.mean(agents[visible_hulls_section, AGENT_Y])
 
-    # calculate the distance, angle between the center of the mass and the shepherd;
-    distance_mass_target, angle_mass_target = get_relative_distance_angle(
-        center_of_hull_x, center_of_hull_y, target_place_x, target_place_y
-    )
-
-    # update the safe drive distance to the center according to the CURRENT num of moving agents,
-    # initial parameter of shepherd swarm[:,5];
     num_agents_moving = visible_hulls_section.shape[0]
-    if num_agents_moving >= 10:
-        l1_new = (2 / 3) * np.sqrt(num_agents_moving) * 2  # 7.5
-    else:
-        l1_new = 15
-
-    # L1: drive point: from shepherd to mass center
-    # angle_mass_target: from the target place to the mass
-    drive_point_x = center_of_hull_x + l1_new * np.cos(angle_mass_target)
-    drive_point_y = center_of_hull_y + l1_new * np.sin(angle_mass_target)
-
-    # the shepherd should be attracted by the drive point
-    distance_drive_herd, angle_drive_herd = get_relative_distance_angle(
-        drive_point_x, drive_point_y, shepherd_x, shepherd_y
+    # As for a collected sheep: the drive point is L1 behind the center.
+    drive_point_x, drive_point_y, force_x, force_y = collect_furthest_agent(
+        center_of_hull_x,
+        center_of_hull_y,
+        shepherd_x,
+        shepherd_y,
+        target_place_x,
+        target_place_y,
+        drive_distance(num_agents_moving, 2),
     )
-
-    # the drive force is linear to the distance between the shepherd and the drive point;
-    force_x = distance_drive_herd * np.cos(
-        angle_drive_herd
-    )  # angle_drive_herd: from shepherd to drive point;
-    force_y = distance_drive_herd * np.sin(angle_drive_herd)  #
-    # !!! Attention: the vector (force_x, force_y) is not unit;
 
     return (
         drive_point_x,
@@ -658,33 +562,16 @@ def drive_the_herd(
     num_agents_moving, center_of_mass_x, center_of_mass_y = (
         calculate_mass_center(agents)
     )
-    # calculate the distance, angle between the center of the mass and the shepherd;
-    distance_mass_target, angle_mass_target = get_relative_distance_angle(
-        center_of_mass_x, center_of_mass_y, target_place_x, target_place_y
+    # As for a collected sheep: the drive point is L1 behind the center.
+    return collect_furthest_agent(
+        center_of_mass_x,
+        center_of_mass_y,
+        shepherd_x,
+        shepherd_y,
+        target_place_x,
+        target_place_y,
+        drive_distance(num_agents_moving, 10),
     )
-    # update the safe drive distance to the center according to the CURRENT num of moving agents,
-    # initial parameter of shepherd swarm[:,5];
-    if num_agents_moving >= 10:
-        l1_new = (2 / 3) * np.sqrt(num_agents_moving) * 10  # 7.5
-    else:
-        l1_new = 15
-    # L1: drive point: from shepherd to mass center
-    # angle_mass_target: from the target place to the mass
-    drive_point_x = center_of_mass_x + l1_new * np.cos(angle_mass_target)
-    drive_point_y = center_of_mass_y + l1_new * np.sin(angle_mass_target)
-    # the shepherd should be attracted by the drive point
-    distance_drive_herd, angle_drive_herd = get_relative_distance_angle(
-        drive_point_x, drive_point_y, shepherd_x, shepherd_y
-    )
-    # print("distance_drive_herd", distance_drive_herd)
-    # the drive force is linear to the distance between the shepherd and the drive point;
-    force_x = distance_drive_herd * np.cos(
-        angle_drive_herd
-    )  # angle_drive_herd: from shepherd to drive point;
-    force_y = distance_drive_herd * np.sin(angle_drive_herd)  #
-    # !!! Attention: the vector (force_x, force_y) is not unit;
-
-    return drive_point_x, drive_point_y, force_x, force_y
 
 
 @nb.jit(nopython=True)

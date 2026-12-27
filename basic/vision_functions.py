@@ -21,7 +21,7 @@ from basic.columns import (
 
 ###############################--vision based model--##########################################
 @nb.jit(nopython=True)
-def calculate_relative_distance_angle(
+def get_relative_distance_angle(
     target_x, target_y, focal_agent_x, focal_agent_y
 ):
     r_x = target_x - focal_agent_x
@@ -46,7 +46,7 @@ def calculate_projection(agents, shepherd_x, shepherd_y):
             AGENT_SIZE
         ]  # could be extended to heterogeneous;
         # get the distance between the shepherd and the agent; also returns with the relative direction: projection_pos.
-        distance_ss, projection_pos = calculate_relative_distance_angle(
+        distance_ss, projection_pos = get_relative_distance_angle(
             agent_x, agent_y, shepherd_x, shepherd_y
         )
         # calculate the *HALF* projection angle of sheep_i from the view of shepherd
@@ -304,7 +304,7 @@ def plot_snapshot_of_vision_field_dynamic(
             agents, shepherd_x, shepherd_y
         )  # 0: projection_pos, 1: projection_half_wid;
         # get the relative angle between shepherd and target;
-        target_distance, target_projection = calculate_relative_distance_angle(
+        target_distance, target_projection = get_relative_distance_angle(
             Target_place_x, Target_place_y, shepherd_x, shepherd_y
         )
 
@@ -368,7 +368,7 @@ def drive_the_herd_using_vision(
         agents, shepherd_x, shepherd_y
     )  # 0: projection_pos, 1: projection_half_wid;
     # get the relative angle between shepherd and target;
-    target_distance, target_projection = calculate_relative_distance_angle(
+    target_distance, target_projection = get_relative_distance_angle(
         target_place_x, target_place_y, shepherd_x, shepherd_y
     )
     # find the drive point and calculate the force attraction from the drive point;
@@ -382,14 +382,14 @@ def drive_the_herd_using_vision(
     L0 = 20  # safe distance from agent
 
     # calculate the distance, angle between the center of the mass and the shepherd;
-    distance_agent_target, angle_agent_target = (
-        calculate_relative_distance_angle(x, y, target_place_x, target_place_y)
+    distance_agent_target, angle_agent_target = get_relative_distance_angle(
+        x, y, target_place_x, target_place_y
     )
     # angle_mass_target: from the target place to the mass
     drive_point_x = x + L0 * np.cos(angle_agent_target)
     drive_point_y = y + L0 * np.sin(angle_agent_target)
     # the shepherd should be attracted by the drive point
-    distance_drive_herd, angle_drive_herd = calculate_relative_distance_angle(
+    distance_drive_herd, angle_drive_herd = get_relative_distance_angle(
         drive_point_x, drive_point_y, shepherd_x, shepherd_y
     )
 
