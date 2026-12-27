@@ -2,21 +2,11 @@ import numba as nb
 import numpy as np
 import matplotlib.pyplot as plt
 import math
+from basic.vision_functions import get_relative_distance_angle
 from basic.columns import (
     AGENT_X,
     AGENT_Y,
 )
-
-
-@nb.jit(nopython=True)
-def get_relative_distance_angle(
-    target_x, target_y, focal_agent_x, focal_agent_y
-):
-    r_x = target_x - focal_agent_x
-    r_y = target_y - focal_agent_y
-    r_length = np.sqrt(r_x**2 + r_y**2)
-    r_angle = np.arctan2(r_y, r_x)  # [-pi, pi]
-    return r_length, r_angle
 
 
 @nb.jit(nopython=True)

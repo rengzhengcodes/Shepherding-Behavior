@@ -6,6 +6,7 @@ from scipy.spatial import ConvexHull
 from basic.vision_functions import (
     drive_the_herd_using_vision,
     collect_the_herd_using_vision,
+    get_relative_distance_angle,
 )
 from . import MODE, MORPHOLOGY
 from basic.columns import (
@@ -259,17 +260,6 @@ def update(agents, shepherd, target_x, target_y):
             agents[agent_index][AGENT_ANGLE] + (w_dot + Dr) * tick_time
         )
     return agents
-
-
-@nb.jit(nopython=True)
-def get_relative_distance_angle(
-    vector_head_x, vector_head_y, vector_end_x, vector_end_y
-):
-    r_x = vector_head_x - vector_end_x
-    r_y = vector_head_y - vector_end_y
-    r_length = np.sqrt(r_x**2 + r_y**2)
-    r_angle = np.arctan2(r_y, r_x)  # range[-pi, pi]
-    return r_length, r_angle
 
 
 @nb.jit(nopython=True)
