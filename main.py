@@ -30,13 +30,15 @@ Boundary_y = Target_place_y + Target_size
 # TICK = 10000
 # Repetition = 5     #1
 # f = open("result.txt", "x")
-if __name__ == '__main__':
+if __name__ == "__main__":
     # get parameters from .sh script
-    parameter = {"N_sheep": int(sys.argv[1]),
-                 "N_shepherd": int(sys.argv[2]),
-                 "Repetition": int(sys.argv[3]),
-                 "Iterations": int(sys.argv[4]),
-                 "TICK": int(sys.argv[5])}
+    parameter = {
+        "N_sheep": int(sys.argv[1]),
+        "N_shepherd": int(sys.argv[2]),
+        "Repetition": int(sys.argv[3]),
+        "Iterations": int(sys.argv[4]),
+        "TICK": int(sys.argv[5]),
+    }
 
     N_sheep = parameter["N_sheep"]
     N_shepherd = parameter["N_shepherd"]
@@ -46,8 +48,12 @@ if __name__ == '__main__':
     # Initiation
     agents = initiate(N_sheep, Space_x, Space_y, Target_size)
     shepherd = initiate_shepherds(0, N_sheep)
-    Data_agents = np.zeros((agents.shape[0], agents.shape[1], Iterations), float)
-    Data_shepherds = np.zeros((shepherd.shape[0], shepherd.shape[1], Iterations), float)
+    Data_agents = np.zeros(
+        (agents.shape[0], agents.shape[1], Iterations), float
+    )
+    Data_shepherds = np.zeros(
+        (shepherd.shape[0], shepherd.shape[1], Iterations), float
+    )
     # Map_agents = np.zeros((N_sheep, N_sheep, Iterations), float)
     Max_agents_indexes = np.zeros((shepherd.shape[0], Iterations), int)
     Final_iterations = Iterations
@@ -55,12 +61,17 @@ if __name__ == '__main__':
     for tick in range(Iterations):
         if tick == TICK:
             # Insert shepherd
-            shepherd = initiate_shepherds(N_shepherd, N_sheep)  # add shepherd at certain tick
-            Data_shepherds = np.zeros((shepherd.shape[0], shepherd.shape[1], Iterations), float)
+            shepherd = initiate_shepherds(
+                N_shepherd, N_sheep
+            )  # add shepherd at certain tick
+            Data_shepherds = np.zeros(
+                (shepherd.shape[0], shepherd.shape[1], Iterations), float
+            )
             Max_agents_indexes = np.zeros((N_shepherd, Iterations), int)
 
-        agents_update, shepherd_update, max_agents_indexes = evolve(agents, shepherd, Target_place_x, Target_place_y,
-                                                                    Target_size)
+        agents_update, shepherd_update, max_agents_indexes = evolve(
+            agents, shepherd, Target_place_x, Target_place_y, Target_size
+        )
         # Update agent information
         agents = agents_update
         shepherd = shepherd_update
@@ -77,9 +88,34 @@ if __name__ == '__main__':
     # print("Repetition=", Repetition, "N_Shepherd=", N_shepherd, "N_sheep=", N_sheep, "Final_tick=", Final_iterations)
     # draw_state(Final_iterations, Data_shepherds)
 
-    print("Repetition=", Repetition, "N_Shepherd=", N_shepherd, "N_sheep=", N_sheep, "Final_tick=", Final_iterations)
-    print("L0=", shepherd[0][3], "L1=", shepherd[0][5], "L2=", shepherd[0][12], "L3=", shepherd[0][19])
+    print(
+        "Repetition=",
+        Repetition,
+        "N_Shepherd=",
+        N_shepherd,
+        "N_sheep=",
+        N_sheep,
+        "Final_tick=",
+        Final_iterations,
+    )
+    print(
+        "L0=",
+        shepherd[0][3],
+        "L1=",
+        shepherd[0][5],
+        "L2=",
+        shepherd[0][12],
+        "L3=",
+        shepherd[0][19],
+    )
 
     # draw_state_single(Final_iterations, Data_shepherds)
     # plot_snapshot(agents, shepherd, Repetition, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size)
-    save_data(N_sheep, N_shepherd, Repetition, Final_iterations, Data_agents, Data_shepherds)
+    save_data(
+        N_sheep,
+        N_shepherd,
+        Repetition,
+        Final_iterations,
+        Data_agents,
+        Data_shepherds,
+    )

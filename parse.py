@@ -8,7 +8,7 @@ reps = 1000
 # Gets folder
 folder = f"{os.getcwd()}/results/morphology_attraction_naïve/{MODE}"
 # Gets latest txt file in folder.
-filename = [file for file in os.listdir(folder) if file.endswith('.txt')][-1]
+filename = [file for file in os.listdir(folder) if file.endswith(".txt")][-1]
 with open(os.path.join(folder, filename), "r") as f:
     results = json.load(f)
 
@@ -19,7 +19,7 @@ print(f"Success rate: {successes}/{reps}")
 # Retrieves all final ticks.
 final_ticks = [result["Final_tick"] for result in results]
 print(f"Average final tick: {np.mean(final_ticks)}")
-print(f'Median final tick: {np.median(final_ticks)}')
+print(f"Median final tick: {np.median(final_ticks)}")
 print(f"Standard deviation: {np.std(final_ticks)}")
 print(f"Minimum final tick: {np.min(final_ticks)}")
 print(f"Maximum final tick: {np.max(final_ticks)}")
@@ -27,7 +27,10 @@ print(f"Maximum final tick: {np.max(final_ticks)}")
 # Gets the rep number of the 0th, 25th, 50th, 75th, and 100th percentile of final ticks.
 percentiles = [25, 50, 75]
 reps_sorted = np.argsort(final_ticks)
-isolated_reps = [reps_sorted[int(len(reps_sorted) * percentile / 100)] for percentile in percentiles]
+isolated_reps = [
+    reps_sorted[int(len(reps_sorted) * percentile / 100)]
+    for percentile in percentiles
+]
 isolated_reps += [reps_sorted[0], reps_sorted[-1]]
 # Converts all reps to integers.
 isolated_reps = [int(rep) for rep in isolated_reps]

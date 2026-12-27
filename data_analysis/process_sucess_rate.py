@@ -19,18 +19,21 @@ def plot_multi_states(shepherd_state):
         # print(shepherd_index)
         plt.subplot(N_shepherd + 1, 1, shepherd_index + 1)
         y = shepherd_state[shepherd_index, :]  # 1.0  drive_mode_true
-        plt.plot(x, y, 'b-')
+        plt.plot(x, y, "b-")
         plt.ylabel("Shepherd" + str(shepherd_index))
         if shepherd_index == 0:
             plt.title("Shepherd states")
     # subplot difference state
     difference = np.zeros(Iterations)
     for index in range(Iterations):
-        if sum(shepherd_state[:, index]) != 0 and sum(shepherd_state[:, index]) != N_shepherd:
+        if (
+            sum(shepherd_state[:, index]) != 0
+            and sum(shepherd_state[:, index]) != N_shepherd
+        ):
             difference[index] = 1
     print("difference:", sum(difference))
     plt.subplot(N_shepherd + 1, 1, N_shepherd + 1)
-    plt.plot(x, difference, 'r-')
+    plt.plot(x, difference, "r-")
     plt.ylabel("difference")
     # plt.savefig("./figures/state_of_shepherd.png")
     plt.xlabel("Time (s)")
@@ -63,20 +66,22 @@ def data_plot(data, N_sheep):
     # repetition = len(data[0])
     X = np.arange(N_shepherd) + 1
     Time = [np.mean(data[item]) * 0.01 for item in range(N_shepherd)]
-    plt.plot(X, Time, 's-', label="N_sheep = " + str(N_sheep))
+    plt.plot(X, Time, "s-", label="N_sheep = " + str(N_sheep))
     plt.xticks(X, ["N = 1", "N = 2", "N = 3", "N = 4", "N = 5"])
     return
+
 
 def success_rate_plot(data, N_sheep, n_shepherd):
     # N_shepherd = len(data)
     N_shepherd = n_shepherd
     # repetition = len(data[0])
     X = np.arange(N_shepherd) + 1
-    Time = [1/(np.mean(data[item]) * 0.01) for item in range(N_shepherd)]
-    plt.plot(X, Time, 's-', label="N_sheep = " + str(N_sheep))
+    Time = [1 / (np.mean(data[item]) * 0.01) for item in range(N_shepherd)]
+    plt.plot(X, Time, "s-", label="N_sheep = " + str(N_sheep))
     plt.xticks(X, ["N = 1", "N = 2", "N = 3", "N = 4", "N = 5"])
     # plt.axis("square")
     return
+
 
 def get_dict_of_data(N_sheep):
     directory = os.getcwd() + "/../Data"
@@ -87,12 +92,16 @@ def get_dict_of_data(N_sheep):
         count = 0
         for file in files:
             if not os.path.isdir(file):
-                keyword = "N_sheep=" + str(N_sheep) + "_N_shepherd=" + str(N_shepherd)
+                keyword = (
+                    "N_sheep=" + str(N_sheep) + "_N_shepherd=" + str(N_shepherd)
+                )
                 if keyword in file:
                     count = count + 1
                     file_name_string = os.path.splitext(file)[0].split("_")
                     for item in file_name_string:
-                        if "tick" in item:  # get final ticks from the file name "tick = ..."
+                        if (
+                            "tick" in item
+                        ):  # get final ticks from the file name "tick = ..."
                             dic[keyword].append(int(item.split("=")[1]))
         # print(keyword)
         # print(count)
@@ -110,8 +119,13 @@ def plot_time_shepherd(list_of_sheep_number):
         data_plot(data, N_sheep)
     plt.xlabel("Shepherd number")
     plt.ylabel("Time (s)")
-    plt.legend(loc='upper center', bbox_to_anchor=(0.5, 1.13),
-               ncol=3, fancybox=True, shadow=True)
+    plt.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.13),
+        ncol=3,
+        fancybox=True,
+        shadow=True,
+    )
     plt.savefig("./figures/Time_and_N_shepherd.png")
     plt.show()
     return
@@ -127,12 +141,21 @@ def get_dict_of_data_with_L3(N_sheep, l3):
         count = 0
         for file in files:
             if not os.path.isdir(file):
-                keyword = "N_sheep=" + str(N_sheep) + "_N_shepherd=" + str(N_shepherd) + "_L3=" + str(l3)
+                keyword = (
+                    "N_sheep="
+                    + str(N_sheep)
+                    + "_N_shepherd="
+                    + str(N_shepherd)
+                    + "_L3="
+                    + str(l3)
+                )
                 if keyword in file:
                     count = count + 1
                     file_name_string = os.path.splitext(file)[0].split("_")
                     for item in file_name_string:
-                        if "tick" in item:  # get final ticks from the file name "tick = ..."
+                        if (
+                            "tick" in item
+                        ):  # get final ticks from the file name "tick = ..."
                             dic[keyword].append(int(item.split("=")[1]))
         # print(keyword)
         # print(count)
@@ -159,7 +182,9 @@ def plot_time_shepherd_force(list_of_sheep_number, list_of_force):
         plt.show()
     return
 
+
 #################################################################################
+
 
 def plot_sr_shepherd_force(list_of_sheep_number, list_of_force, n_shepherd):
     for l3 in list_of_force:
@@ -182,6 +207,7 @@ def plot_sr_shepherd_force(list_of_sheep_number, list_of_force, n_shepherd):
         plt.show()
     return
 
+
 #########################################################################################
 def get_dict_of_data_force(N_sheep, N_shepherd, list_of_force):
     directory = os.getcwd() + "/../Data"
@@ -193,12 +219,21 @@ def get_dict_of_data_force(N_sheep, N_shepherd, list_of_force):
         count = 0
         for file in files:
             if not os.path.isdir(file):
-                keyword = "N_sheep=" + str(N_sheep) + "_N_shepherd=" + str(N_shepherd) + "_L3=" + str(l3)
+                keyword = (
+                    "N_sheep="
+                    + str(N_sheep)
+                    + "_N_shepherd="
+                    + str(N_shepherd)
+                    + "_L3="
+                    + str(l3)
+                )
                 if keyword in file:
                     count = count + 1
                     file_name_string = os.path.splitext(file)[0].split("_")
                     for item in file_name_string:
-                        if "tick" in item:  # get final ticks from the file name "tick = ..."
+                        if (
+                            "tick" in item
+                        ):  # get final ticks from the file name "tick = ..."
                             dic[keyword].append(int(item.split("=")[1]))
         print(keyword)
         print(count)
@@ -214,12 +249,19 @@ def plot_success_rate_with_force(N_sheep, List_of_N_shepherd, List_of_force):
         dic = get_dict_of_data_force(N_sheep, N_shepherd, List_of_force)
         data = list(dic.values())
         repetition = len(data[0])
-        print("N_sheep=", N_sheep, "N_shepherd=", N_shepherd, "repetition=", repetition)
+        print(
+            "N_sheep=",
+            N_sheep,
+            "N_shepherd=",
+            N_shepherd,
+            "repetition=",
+            repetition,
+        )
         # data_plot(data, N_sheep)
         X = List_of_force
         # Time = [np.mean(data[item]) * 0.01 for item in range(n)]
         success_rate = [1 / (np.mean(data[item]) * 0.01) for item in range(n)]
-        plt.plot(X, success_rate, 's-', label="N_shepherd = " + str(N_shepherd))
+        plt.plot(X, success_rate, "s-", label="N_shepherd = " + str(N_shepherd))
         plt.xticks(X, ["L3 = 0", "L3 = 5", "L3 = 10", "L3 = 15", "L3 = 20"])
 
     plt.title("N_sheep = " + str(N_sheep))
@@ -227,26 +269,42 @@ def plot_success_rate_with_force(N_sheep, List_of_N_shepherd, List_of_force):
     plt.ylabel("Success Rate")
     plt.legend()
     # plt.legend(loc='upper center', bbox_to_anchor=(0.5, 1.13),ncol=3, fancybox=True, shadow=True)
-    plt.savefig("./figures/SR_and_L3_Ns=" + str(N_sheep) + "N_shepherd=" + str(N_shepherd) + ".png")
+    plt.savefig(
+        "./figures/SR_and_L3_Ns="
+        + str(N_sheep)
+        + "N_shepherd="
+        + str(N_shepherd)
+        + ".png"
+    )
     plt.show()
     return
+
 
 #######################################################################################################
 ######################
 # plot SUCCESS RATE as a function of L3, under fixed shepherd number
-def plot_success_rate_with_force_fix_shepherd(List_of_N_sheep, N_shepherd, List_of_force):
+def plot_success_rate_with_force_fix_shepherd(
+    List_of_N_sheep, N_shepherd, List_of_force
+):
     plt.figure(figsize=(8, 6), dpi=300)
     n = len(List_of_force)
     for N_sheep in list_of_sheep_number:
         dic = get_dict_of_data_force(N_sheep, N_shepherd, List_of_force)
         data = list(dic.values())
         repetition = len(data[0])
-        print("N_sheep=", N_sheep, "N_shepherd=", N_shepherd, "repetition=", repetition)
+        print(
+            "N_sheep=",
+            N_sheep,
+            "N_shepherd=",
+            N_shepherd,
+            "repetition=",
+            repetition,
+        )
         # data_plot(data, N_sheep)
         X = List_of_force
         # Time = [np.mean(data[item]) * 0.01 for item in range(n)]
         success_rate = [1 / (np.mean(data[item]) * 0.01) for item in range(n)]
-        plt.plot(X, success_rate, 's-', label="N_sheep = " + str(N_sheep))
+        plt.plot(X, success_rate, "s-", label="N_sheep = " + str(N_sheep))
         plt.xticks(X, ["L3 = 0", "L3 = 5", "L3 = 10", "L3 = 15", "L3 = 20"])
 
     plt.title("N_shepherd = " + str(N_shepherd))
@@ -254,13 +312,16 @@ def plot_success_rate_with_force_fix_shepherd(List_of_N_sheep, N_shepherd, List_
     plt.ylabel("Success Rate")
     plt.legend()
     # plt.legend(loc='upper center', bbox_to_anchor=(0.5, 1.13),ncol=3, fancybox=True, shadow=True)
-    plt.savefig("./figures/SR_and_L3_" + "N_shepherd=" + str(N_shepherd) + ".png")
+    plt.savefig(
+        "./figures/SR_and_L3_" + "N_shepherd=" + str(N_shepherd) + ".png"
+    )
     # plt.show()
     plt.close()
     return
 
 
 ########################################################################################################
+
 
 # plot finish time as a function of L3, under fixed shepherd number
 def plot_time_force(N_sheep, List_of_N_shepherd, List_of_force):
@@ -270,11 +331,18 @@ def plot_time_force(N_sheep, List_of_N_shepherd, List_of_force):
         dic = get_dict_of_data_force(N_sheep, N_shepherd, List_of_force)
         data = list(dic.values())
         repetition = len(data[0])
-        print("N_sheep=", N_sheep, "N_shepherd=", N_shepherd, "repetition=", repetition)
+        print(
+            "N_sheep=",
+            N_sheep,
+            "N_shepherd=",
+            N_shepherd,
+            "repetition=",
+            repetition,
+        )
         # data_plot(data, N_sheep)
         X = List_of_force
         Time = [np.mean(data[item]) * 0.01 for item in range(n)]
-        plt.plot(X, Time, 's-', label="N_shepherd = " + str(N_shepherd))
+        plt.plot(X, Time, "s-", label="N_shepherd = " + str(N_shepherd))
         plt.xticks(X, ["L3 = 0", "L3 = 5", "L3 = 10", "L3 = 15", "L3 = 20"])
 
     plt.title("N_sheep = " + str(N_sheep))
@@ -289,9 +357,12 @@ def plot_time_force(N_sheep, List_of_N_shepherd, List_of_force):
 
 ######################################################################################################
 
+
 def get_dict_of_data_force_2(N_sheep, N_shepherd, list_of_force):
     if N_sheep == 400:
-        directory = os.getcwd() + "/../Data_N_sheep=400/N_sheep=400_N_shepherd=5"
+        directory = (
+            os.getcwd() + "/../Data_N_sheep=400/N_sheep=400_N_shepherd=5"
+        )
     else:
         directory = os.getcwd() + "/../Data"
     files = os.listdir(directory)
@@ -302,12 +373,21 @@ def get_dict_of_data_force_2(N_sheep, N_shepherd, list_of_force):
         count = 0
         for file in files:
             if not os.path.isdir(file):
-                keyword = "N_sheep=" + str(N_sheep) + "_N_shepherd=" + str(N_shepherd) + "_L3=" + str(l3)
+                keyword = (
+                    "N_sheep="
+                    + str(N_sheep)
+                    + "_N_shepherd="
+                    + str(N_shepherd)
+                    + "_L3="
+                    + str(l3)
+                )
                 if keyword in file:
                     count = count + 1
                     file_name_string = os.path.splitext(file)[0].split("_")
                     for item in file_name_string:
-                        if "tick" in item:  # get final ticks from the file name "tick = ..."
+                        if (
+                            "tick" in item
+                        ):  # get final ticks from the file name "tick = ..."
                             dic[keyword].append(int(item.split("=")[1]))
         print(keyword)
         print(count)
@@ -321,19 +401,34 @@ def plot_time_force_2(N_sheep, List_of_N_shepherd, List_of_force):
         dic = get_dict_of_data_force_2(N_sheep, N_shepherd, List_of_force)
         data = list(dic.values())
         repetition = len(data[0])
-        print("N_sheep=", N_sheep, "N_shepherd=", N_shepherd, "repetition=", repetition)
+        print(
+            "N_sheep=",
+            N_sheep,
+            "N_shepherd=",
+            N_shepherd,
+            "repetition=",
+            repetition,
+        )
         # data_plot(data, N_sheep)
         X = List_of_force
         Time = [np.mean(data[item]) * 0.01 for item in range(n)]
-        plt.plot(X, Time, 's-', label="N_shepherd = " + str(N_shepherd))
-        plt.xticks(X, ["L3 = 0", "L3 = 5", "L3 = 10", "L3 = 15", "L3 = 20", "L3 = 25"])
+        plt.plot(X, Time, "s-", label="N_shepherd = " + str(N_shepherd))
+        plt.xticks(
+            X, ["L3 = 0", "L3 = 5", "L3 = 10", "L3 = 15", "L3 = 20", "L3 = 25"]
+        )
 
     plt.title("N_sheep = " + str(N_sheep))
     plt.xlabel("Equilibrium distance between shepherd")
     plt.ylabel("Time (s)")
     plt.legend()
     # plt.legend(loc='upper center', bbox_to_anchor=(0.5, 1.13),ncol=3, fancybox=True, shadow=True)
-    plt.savefig("./figures/Time_and_L3_Ns=" + str(N_sheep) + "N_shepherd=" + str(N_shepherd) + ".png")
+    plt.savefig(
+        "./figures/Time_and_L3_Ns="
+        + str(N_sheep)
+        + "N_shepherd="
+        + str(N_shepherd)
+        + ".png"
+    )
     plt.show()
     return
 
@@ -346,12 +441,21 @@ def plot_success_rate_force_2(N_sheep, List_of_N_shepherd, List_of_force):
         dic = get_dict_of_data_force_2(N_sheep, N_shepherd, List_of_force)
         data = list(dic.values())
         repetition = len(data[0])
-        print("N_sheep=", N_sheep, "N_shepherd=", N_shepherd, "repetition=", repetition)
+        print(
+            "N_sheep=",
+            N_sheep,
+            "N_shepherd=",
+            N_shepherd,
+            "repetition=",
+            repetition,
+        )
         # data_plot(data, N_sheep)
         X = List_of_force
         Time = [1 / (np.mean(data[item]) * 0.01) for item in range(n)]
-        plt.plot(X, Time, 's-', label="N_shepherd = " + str(N_shepherd))
-        plt.xticks(X, ["L3 = 0", "L3 = 5", "L3 = 10", "L3 = 15", "L3 = 20", "L3 = 25"])
+        plt.plot(X, Time, "s-", label="N_shepherd = " + str(N_shepherd))
+        plt.xticks(
+            X, ["L3 = 0", "L3 = 5", "L3 = 10", "L3 = 15", "L3 = 20", "L3 = 25"]
+        )
 
     plt.title("N_sheep = " + str(N_sheep))
     plt.xlabel("Equilibrium distance between shepherd")
@@ -359,7 +463,13 @@ def plot_success_rate_force_2(N_sheep, List_of_N_shepherd, List_of_force):
     plt.legend()
     # plt.axis('equal')
     # plt.axis('square')
-    plt.savefig("./figures/SR_and_L3_Ns=" + str(N_sheep) + "N_shepherd=" + str(N_shepherd) + ".png")
+    plt.savefig(
+        "./figures/SR_and_L3_Ns="
+        + str(N_sheep)
+        + "N_shepherd="
+        + str(N_shepherd)
+        + ".png"
+    )
     plt.show()
     return
 
@@ -370,7 +480,7 @@ def sucess_rate_plot(mean_success_rate, N_sheep):
     print("N_shepherd:", N_shepherd)
     # repetition = len(data[0])
     X = np.arange(N_shepherd) + 1
-    plt.plot(X, mean_success_rate, 's-', label="N_sheep = " + str(N_sheep))
+    plt.plot(X, mean_success_rate, "s-", label="N_sheep = " + str(N_sheep))
     plt.xticks(X, ["N = 1", "N = 2", "N = 3", "N = 4", "N = 5"])
     return
 
@@ -380,7 +490,9 @@ def get_success_rate(N_sheep):
     data = list(dic.values())
     Data = np.array(data, dtype=float)
     Data = 1 / (Data * 0.01)
-    mean_success_rate = np.mean(Data, axis=1)  # calculate the mean value according to lines;
+    mean_success_rate = np.mean(
+        Data, axis=1
+    )  # calculate the mean value according to lines;
     print("N_sheep", N_sheep, "mean_success_rate", mean_success_rate)
     return mean_success_rate
 
@@ -392,8 +504,13 @@ def draw_success_rate(list_of_sheep_number):
         sucess_rate_plot(mean_success_rate, N_sheep)
     plt.xlabel("Shepherd number")
     plt.ylabel("Success rate")
-    plt.legend(loc='upper center', bbox_to_anchor=(0.5, 1.13),
-               ncol=3, fancybox=True, shadow=True)
+    plt.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.13),
+        ncol=3,
+        fancybox=True,
+        shadow=True,
+    )
     plt.savefig("./figures/Mean_success_rate.png")
     plt.show()
 
