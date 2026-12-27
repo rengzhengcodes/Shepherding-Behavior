@@ -29,12 +29,18 @@ AGENT_SAFE_DISTANCE = 17  # from a shepherd
 AGENT_MAX_TURNING_RATE = 18
 AGENT_FOV = 19  # field of view; set but never read
 AGENT_TARGET_SIZE = 20  # set but never read
-AGENT_STATE = 21  # 0 while moving, 1 once staying
-# 0 off the hull; else 1, 2, ...: counter-clockwise in MODE 2, by sheep index
-# over the hull points one shepherd sees in MODE 3 and 4.
+# 1 while the sheep is inside the target circle ("staying"), else 0. Set again
+# every tick. Always 0 when MORPHOLOGY is on.
+AGENT_STATE = 21
+# MODE 2: 0 off the hull of the moving sheep, else 1, 2, ... counter-clockwise.
+# MODE 3 and 4: 0 unless a shepherd sees the sheep. Each shepherd in turn
+# numbers the sheep it sees 1, 2, ... by sheep index, over earlier numbers.
 AGENT_HULL_ORDER = 22
-AGENT_SEEN_BY = 23  # bit i is set when shepherd i sees the sheep
-AGENT_FLOCK = 24  # index of the sub-flock the sheep belongs to
+# MODE 3 and 4: bit i of the raw 64 bits is set when shepherd i sees the sheep.
+# Read it with .view("uint64"); the float value is not an integer.
+AGENT_SEEN_BY = 23
+# MODE 4: number of the sheep's sub-flock, counted from 1; -1 while it stays.
+AGENT_FLOCK = 24
 AGENT_COLUMNS = 25
 
 # Shepherds, as built by basic.initiation.initiate_shepherds.
@@ -44,23 +50,30 @@ SHEPHERD_ANGLE = 2  # heading, in radians
 SHEPHERD_L0 = 3  # distance kept from the sheep being collected
 SHEPHERD_K = 4  # elastic force; set but never read
 # L1, the distance from the flock's center to the drive point, and L2, how far
-# a sheep may stray before it is collected. The simulation recomputes both
-# from the number of moving sheep instead of reading these columns.
+# a sheep may stray before it is collected. The simulation reads neither
+# column. MODE 0, 2, 3 and 4 recompute L2 from the number of moving sheep.
+# MODE 0, 2 and 3 recompute L1 from that number too; MODE 4 uses the number of
+# hull points the shepherd sees on its nearest sub-flock. MODE 1 uses neither.
 SHEPHERD_L1 = 5
 SHEPHERD_V0 = 6  # speed
 SHEPHERD_ALPHA = 7  # acceleration rate
 SHEPHERD_BETA = 8  # turning rate
 SHEPHERD_DR = 9  # noise strength
 SHEPHERD_TICK_TIME = 10
-SHEPHERD_MAX_TURNING_RATE = 11
+SHEPHERD_MAX_TURNING_RATE = 11  # read into a local that is never used
 SHEPHERD_L2 = 12  # see SHEPHERD_L1
 SHEPHERD_STATE = 13  # 1 while driving, 0 while collecting
 SHEPHERD_POINT_X = 14  # the drive or collect point it is heading for
 SHEPHERD_POINT_Y = 15
 SHEPHERD_COLLECT_AGENT = 16  # index of the sheep being collected
-SHEPHERD_COLLECT_ANGLE = 17  # half field of view that triggers collecting
+# MODE 1: a driving shepherd starts collecting when a moving sheep is more
+# than this angle off the direction from the shepherd to the target. The
+# other modes read it and do not use it.
+SHEPHERD_COLLECT_ANGLE = 17
 SHEPHERD_DRIVE_ANGLE = 18  # set but never read
 SHEPHERD_L3 = 19  # distance kept from other shepherds
-SHEPHERD_DRIVE_AGENT = 20  # index of the sheep being driven
+# Index of the sheep being driven. Only MODE 1 sets it; elsewhere it stays 0.
+# In every mode a driving shepherd starts collecting while that sheep stays.
+SHEPHERD_DRIVE_AGENT = 20
 SHEPHERD_DRIVE_SAFE_DISTANCE = 21  # set but never read
 SHEPHERD_COLUMNS = 22
