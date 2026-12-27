@@ -1,12 +1,13 @@
 import csv
-import matplotlib.pyplot as plt
 import os, sys
 import numpy as np
 import h5py
-import seaborn as sns
 from timeit import default_timer as timer
 from datetime import timedelta
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from basic import charts as plt
 
 
 def plot_multi_states(shepherd_state, N_sheep, Iterations):
@@ -102,10 +103,11 @@ directory = "/media/yateng/Extreme SSD/L3=20/N_sheep=300/"
 file_name = "N_sheep=300_N_shepherd=3_L3=20_Final_tick=105701_Repetition=18" + ".hdf5"
 ###########################################################################
 path = directory + file_name
-agents_pos, agents_state, shepherd_pos, shepherd_state = read_hdf5_data(path)
-N_sheep = agents_pos.shape[0]
-Iterations = Get_final_tick(file_name)
-plot_multi_states(shepherd_state, N_sheep, Iterations)
+if __name__ == "__main__":
+    agents_pos, agents_state, shepherd_pos, shepherd_state = read_hdf5_data(path)
+    N_sheep = agents_pos.shape[0]
+    Iterations = Get_final_tick(file_name)
+    plot_multi_states(shepherd_state, N_sheep, Iterations)
 
 
 ################# calculate time spent in different state #######

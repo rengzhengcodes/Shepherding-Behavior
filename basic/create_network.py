@@ -1,6 +1,5 @@
 import numba as nb
 import numpy as np
-import matplotlib.pyplot as plt
 import math
 
 @nb.jit(nopython=True)

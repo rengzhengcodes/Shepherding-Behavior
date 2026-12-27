@@ -1,5 +1,8 @@
-import matplotlib.pyplot as plt
+import os, sys
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from basic import charts as plt
 
 data_Ns_50_H_1 = [tick*0.01 for tick in [49093, 42450, 45797, 46818, 42557]]
 data_Ns_50_H_2 = [tick*0.01 for tick in [35042, 52262, 44731, 43289, 45470]]

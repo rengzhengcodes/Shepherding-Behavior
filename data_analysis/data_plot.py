@@ -1,5 +1,8 @@
-import matplotlib.pyplot as plt
+import os, sys
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from basic import charts as plt
 
 # plot the coordinate rate for different number of shepherds in different experiments
 plt.figure(figsize=(8, 6), dpi=300)

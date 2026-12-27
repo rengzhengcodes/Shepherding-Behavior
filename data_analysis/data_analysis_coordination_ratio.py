@@ -1,12 +1,13 @@
 import csv
-import matplotlib.pyplot as plt
 import os, sys
 import numpy as np
 import h5py
-import seaborn as sns
 from timeit import default_timer as timer
 from datetime import timedelta
 from collections import defaultdict
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from basic import charts as plt
 
 
 def read_hdf5_data(file_path):

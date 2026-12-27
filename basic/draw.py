@@ -1,11 +1,24 @@
+import math
+import os
+
 import numba as nb
 import numpy as np
 from scipy.spatial import ConvexHull
-import matplotlib.pyplot as plt
-import os, sys
 
-# import shutil
-from turtle import *
+# canvas goes first: it silences pygame's import banner.
+from basic import canvas
+import pygame
+
+# Alpha values for the translucent elements, matching the old figure styling.
+SHEPHERD_ALPHA = 110
+SIGHT_ALPHA = 64
+TARGET_ALPHA = 128
+
+LEGEND_WIDTH = 210
+
+# One scratch layer per surface size, so the viewer does not allocate a
+# full-window alpha surface on every frame.
+_layers = {}
 
 
 @nb.jit(nopython=True)
@@ -25,136 +38,307 @@ def calculate_mass_center(agents):
     return sum_x, sum_y
 
 
-def draw_network(swarm):
-    # draw_network
+def default_camera(Boundary_x, Boundary_y, rect):
+    return canvas.Camera(-Boundary_x // 4, Boundary_x, -Boundary_y // 4, Boundary_y, rect)
+
+
+def _scratch_layer(surface):
+    size = surface.get_size()
+    layer = _layers.get(size)
+    if layer is None:
+        _layers.clear()
+        layer = _layers[size] = canvas.alpha_layer(surface)
+    layer.fill((0, 0, 0, 0))
+    return layer
+
+
+def _hull_points(points):
+    """Convex hull vertices of an (N, 2) array, or the points themselves when degenerate."""
+    if points.shape[0] > 2:
+        try:
+            return points[ConvexHull(points).vertices]
+        except Exception:  # collinear or coincident points
+            return points
+    return points
+
+
+def _visible_sheep(swarm, i):
+    return swarm[(np.ascontiguousarray(swarm[:, 23]).view('uint64') & np.uint64(1 << i)) != 0]
+
+
+def _draw_sight_lines(layer, camera, swarm, shepherd):
+    """Lines from each shepherd to the sheep it can see; returns the centres of those sheep."""
+    centers = []
+    # The sight bitmask has one bit per shepherd, so only the first 64 can be told apart.
+    for i in range(min(shepherd.shape[0], 64)):
+        relevant_swarm = _visible_sheep(swarm, i)
+        # A shepherd that sees nothing has no centre to mark.
+        if relevant_swarm.shape[0] == 0:
+            continue
+        origin = camera.to_screen(shepherd[i, 0], shepherd[i, 1])
+        for point in camera.to_screen_array(relevant_swarm[:, :2]).tolist():
+            pygame.draw.line(layer, canvas.SIGHT + (SIGHT_ALPHA,), origin, point, 1)
+        centers.append((np.mean(relevant_swarm[:, 0]), np.mean(relevant_swarm[:, 1])))
+    return centers
+
+
+def _draw_sheep(surface, camera, swarm):
     N = swarm.shape[0]
-    for i in range(N):
-        for j in range(N):
-            if map[i, j] == 1:
-                plt.plot([swarm[i][0], swarm[j][0]], [swarm[i][1], swarm[j][1]], linewidth=1, color='g',
-                         alpha=0.4)  # '#e6e6fa'
-
-    return
-
-
-# @nb.jit(nopython=True)
-def draw_single(swarm, shepherd, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size, MODE):
-    # draw sheep
-    N = swarm.shape[0]
-    Agent_size = swarm[0][7]
+    if N == 0:
+        return
+    centers = camera.to_screen_array(swarm[:, :2])
+    radii = np.maximum(np.rint(swarm[:, 7] * camera.scale), 2).astype(int)
+    staying = swarm[:, 21] == 1
+    on_hull = swarm[:, 22] != 0
+    # Heading arrows are sized in pixels so they stay readable at any zoom.
+    arrow_px = np.clip(radii * 3.0, 7, 16)
+    dx, dy = np.cos(swarm[:, 2]), -np.sin(swarm[:, 2])
+    tips_x = centers[:, 0] + dx * arrow_px
+    tips_y = centers[:, 1] + dy * arrow_px
+    head = 3.5
+    view = surface.get_clip()
     for index in range(N):
-        if swarm[index, 21] == 1:  # staying state radius=2.5
-            circles = plt.Circle((swarm[index, 0], swarm[index, 1]), radius=Agent_size, facecolor='none', edgecolor='b',
-                                 alpha=0.8, lw=0.5)
-        else:  # moving state radius=2.5
-            # Determines edge color based on if the sheep is in the hull or not.
-            facecolor = 'g' if swarm[index, 22] != 0 else 'none'
-            circles = plt.Circle((swarm[index, 0], swarm[index, 1]), radius=Agent_size, facecolor=facecolor, edgecolor='g',
-                                 alpha=0.8, lw=0.5)
-            # if index == 0:
-            #     plt.text(swarm[index, 0] * 1.05, swarm[index, 1] * 1.05, "agent_0", fontsize = 10)
-        plt.gca().add_patch(circles)
-    plt.quiver(swarm[:, 0], swarm[:, 1], np.cos(swarm[:, 2]), np.sin(swarm[:, 2]), headwidth=3, headlength=4,
-               headaxislength=3.5, minshaft=4, minlength=1, color='g', scale_units='inches', scale=10)
+        cx, cy = int(centers[index, 0]), int(centers[index, 1])
+        r = int(radii[index])
+        # Skips a sheep only when its whole circle and arrow are outside the view.
+        reach = max(r, 20) + 2
+        if not (view.left - reach <= cx < view.right + reach and view.top - reach <= cy < view.bottom + reach):
+            continue
+        if staying[index]:
+            pygame.draw.circle(surface, canvas.SHEEP_STAYING, (cx, cy), r, 1)
+        elif on_hull[index]:
+            pygame.draw.circle(surface, canvas.SHEEP_MOVING, (cx, cy), r)
+        else:
+            pygame.draw.circle(surface, canvas.SHEEP_MOVING, (cx, cy), r, 1)
+        tx, ty = tips_x[index], tips_y[index]
+        ux, uy = dx[index], dy[index]
+        pygame.draw.line(surface, canvas.SHEEP_MOVING, (cx, cy), (tx, ty), 1)
+        pygame.draw.polygon(surface, canvas.SHEEP_MOVING, [
+            (tx, ty),
+            (tx - ux * head - uy * head * 0.6, ty - uy * head + ux * head * 0.6),
+            (tx - ux * head + uy * head * 0.6, ty - uy * head - ux * head * 0.6)])
 
-    # draw shepherd
-    # plt.plot(shepherd[:, 0], shepherd[:, 1], marker='o', color='r', markersize=Agent_size * 2, alpha=0.2)
-    # plt.quiver(shepherd[:, 0], shepherd[:, 1], np.cos(shepherd[:, 2]), np.sin(shepherd[:, 2]), headwidth=3,
-    #            headlength=3, headaxislength=3.5, minshaft=4, minlength=1, color='r', scale_units='inches', scale=10)
-    # draw shepherd and its collect point
+
+def draw_single(surface, camera, swarm, shepherd, Target_place_x, Target_place_y, Target_size, MODE,
+                labels=False, overlays=True):
+    N = swarm.shape[0]
     N_shepherd = shepherd.shape[0]
+    Agent_size = swarm[0][7] if N > 0 else 1.0
+
+    old_clip = surface.get_clip()
+    surface.set_clip(old_clip.clip(camera.rect))
+    layer = _scratch_layer(surface)
+
+    # Translucent underlay. pygame.draw overwrites alpha-layer pixels instead of blending, so the
+    # target ring gets its own blit; on a shared layer the sight lines would erase it.
+    canvas.circle(layer, camera, Target_place_x, Target_place_y, Target_size,
+                  edge=canvas.TARGET + (TARGET_ALPHA,), width=2)
+    clip = surface.get_clip()
+    surface.blit(layer, clip.topleft, clip)
+    layer.fill((0, 0, 0, 0), clip)
+    sight_centers = []
+    if overlays and MODE in (3, 4):
+        sight_centers = _draw_sight_lines(layer, camera, swarm, shepherd)
     for i in range(N_shepherd):
-        #Shepherd to collect_x/drive_x collect_y/drive_y
-        plt.plot([shepherd[i][14], shepherd[i][0]], [shepherd[i][15], shepherd[i][1]], color='cyan')
-        shepherd_state = shepherd[i][13]
-        if shepherd_state == 1:  # drive mode
-            plt.plot(shepherd[i, 0], shepherd[i, 1], marker='o', color='r', markersize=Agent_size, alpha=0.2)
-            plt.quiver(shepherd[i, 0], shepherd[i, 1], np.cos(shepherd[i, 2]), np.sin(shepherd[i, 2]), headwidth=3,
-                       headlength=3, headaxislength=3.5, minshaft=4, minlength=1, color='r', scale_units='inches', scale=10)
-        else:
-            plt.plot(shepherd[i, 0], shepherd[i, 1], marker='o', color='b', markersize=Agent_size, alpha=0.2)
-            plt.quiver(shepherd[i, 0], shepherd[i, 1], np.cos(shepherd[i, 2]), np.sin(shepherd[i, 2]), headwidth=3,
-                       headlength=3, headaxislength=3.5, minshaft=4, minlength=1, color='r', scale_units='inches', scale=10)
-    
+        # drive mode -> red; collect mode -> blue
+        color = canvas.SHEPHERD_DRIVE if shepherd[i][13] == 1 else canvas.SHEPHERD_COLLECT
+        canvas.circle(layer, camera, shepherd[i, 0], shepherd[i, 1], Agent_size,
+                      edge=color + (220,), fill=color + (SHEPHERD_ALPHA,), min_px=6)
+    surface.blit(layer, clip.topleft, clip)
+    for x, y in sight_centers:
+        canvas.star(surface, camera, x, y, canvas.SIGHT, size_px=7)
+
+    if overlays:
+        # Shepherd to collect_x/drive_x collect_y/drive_y
+        for i in range(N_shepherd):
+            canvas.line(surface, camera, (shepherd[i][14], shepherd[i][15]), (shepherd[i][0], shepherd[i][1]),
+                        canvas.TETHER, 2)
+        # Links each collecting shepherd to the agent being collected.
+        for i in range(N_shepherd):
+            if shepherd[i][13] == 0 and 0 <= int(shepherd[i][16]) < N:
+                collecting_agent = swarm[int(shepherd[i][16])]
+                canvas.dashed_line(surface, camera, (shepherd[i][0], shepherd[i][1]),
+                                   (collecting_agent[0], collecting_agent[1]),
+                                   canvas.COLLECT_LINK, 2, dash_px=2, gap_px=4)
+
+        if MODE == 2:
+            hull = swarm[swarm[:, 22] != 0]
+            if hull.shape[0] > 0:
+                # Sorts hull by CCW order for plotting.
+                hull = hull[np.argsort(hull[:, 22])]
+                canvas.polygon(surface, camera, hull[:, :2], canvas.HULL, 2, dashed=True)
+                canvas.star(surface, camera, np.mean(hull[:, 0]), np.mean(hull[:, 1]), canvas.HULL_CENTER,
+                            size_px=7)
+        if MODE == 3:
+            # Manually calculates entire hull.
+            moving_swarm = swarm[swarm[:, 21] == 0]
+            canvas.polygon(surface, camera, _hull_points(moving_swarm[:, :2]), canvas.HULL, 2, dashed=True)
+        if MODE == 4 and N > 0:
+            # Goes through each flock and plots the hull.
+            for i in range(1, int(np.max(swarm[:, 24])) + 1):
+                flock = swarm[swarm[:, 24] == i]
+                canvas.polygon(surface, camera, _hull_points(flock[:, :2]), canvas.HULL, 2, dashed=True)
+
+    _draw_sheep(surface, camera, swarm)
+
+    for i in range(N_shepherd):
+        canvas.arrow(surface, camera, shepherd[i, 0], shepherd[i, 1], shepherd[i, 2], canvas.SHEPHERD_DRIVE,
+                     length_px=18, width=2, head_px=6)
+
     # draw center of mass
-    center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
-    plt.plot(center_of_mass_x, center_of_mass_y, "r*", markersize=5)
-
-    # Plots the agent being collected.
-    collecting_shepherds = shepherd[shepherd[:, 13] == 0]
-    for agent in collecting_shepherds:
-        collecting_agent = swarm[int(agent[16])]
-        plt.plot((agent[0], collecting_agent[0]), (agent[1], collecting_agent[1]), color='y', linestyle=':', lw=2)
-
-    # draw center of convex hull.
-    if MODE == 2:
-        hull = swarm[swarm[:, 22] != 0]
-        if np.any(hull):
-            # Sorts hull by CCW order for plotting.
-            hull = hull[np.argsort(hull[:, 22])]
-
-            # Calculates and plots the center of the hull.
-            center_of_hull_x, center_of_hull_y = np.mean(hull[:, 0]), np.mean(hull[:, 1])
-            plt.plot(center_of_hull_x, center_of_hull_y, "k*", markersize=5)
-
-            # Draws the convex hull.
-            plt.fill(hull[:, 0], hull[:, 1], color='g', linestyle=':', lw=2, fill=False)
-    # Draw the direct line between shepherd and agent it can see.
-    if MODE == 3:
-        # Manually calculates entire hull.
-        moving_swarm = swarm[swarm[:, 21] == 0]
-        if moving_swarm.shape[0] > 2:
-            hull = ConvexHull(moving_swarm[:, :2]).vertices
-        else:
-            hull = np.arange(moving_swarm.shape[0])
-        plt.fill(moving_swarm[hull, 0], moving_swarm[hull, 1], color='g', linestyle=':', lw=2, fill=False)
-
-        for i in range(N_shepherd):
-            relevant_swarm = swarm[(swarm[:, 23].view('uint64') & (0b01 << i)) != 0b0]
-            plt.plot([np.repeat(shepherd[i, 0], relevant_swarm.shape[0]), relevant_swarm[:, 0]], [np.repeat(shepherd[i, 1], relevant_swarm.shape[0]), relevant_swarm[:, 1]], color='m', lw=1, alpha=0.25)
-            # draw center of visible sheep. If no visible sheep it assumes self as CoM.
-            center_of_visible_sheep_x = np.mean(relevant_swarm[:, 0])
-            center_of_visible_sheep_y = np.mean(relevant_swarm[:, 1])
-            plt.plot(center_of_visible_sheep_x, center_of_visible_sheep_y, "m*", markersize=5)
-    if MODE == 4:
-        # Goes through each flock and plots the hull.
-        for i in range(1, int(np.max(swarm[:, 24])) + 1):
-            flock = swarm[swarm[:, 24] == i]
-            if flock.shape[0] > 2:
-                hull = ConvexHull(flock[:, :2]).vertices
-            else:
-                hull = np.arange(flock.shape[0])
-            plt.fill(flock[hull, 0], flock[hull, 1], color='g', linestyle=':', lw=2, fill=False)
-
-        for i in range(N_shepherd):
-            relevant_swarm = swarm[(swarm[:, 23].view('uint64') & (0b01 << i)) != 0b0]
-            plt.plot([np.repeat(shepherd[i, 0], relevant_swarm.shape[0]), relevant_swarm[:, 0]], [np.repeat(shepherd[i, 1], relevant_swarm.shape[0]), relevant_swarm[:, 1]], color='m', lw=1, alpha=0.25)
-            # draw center of visible sheep. If no visible sheep it assumes self as CoM.
-            center_of_visible_sheep_x = np.mean(relevant_swarm[:, 0])
-            center_of_visible_sheep_y = np.mean(relevant_swarm[:, 1])
-            plt.plot(center_of_visible_sheep_x, center_of_visible_sheep_y, "m*", markersize=5)
-
+    if N > 0:
+        center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
+        canvas.star(surface, camera, center_of_mass_x, center_of_mass_y, canvas.MASS_CENTER, size_px=7)
 
     # draw target center
-    plt.plot(Target_place_x, Target_place_y, "b*")
-    target_circle = plt.Circle((Target_place_x, Target_place_y), radius=Target_size, facecolor='none', edgecolor='b',
-                               alpha=0.5)
-    plt.gca().add_patch(target_circle)
-    plt.xlim(xmin=-Boundary_x//4, xmax=Boundary_x)
-    plt.ylim(ymin=-Boundary_y//4, ymax=Boundary_y)
-    # plt.axis('equal')
-    # plt.axis('square')
+    canvas.star(surface, camera, Target_place_x, Target_place_y, canvas.TARGET, size_px=8)
+
+    if labels:
+        for index in range(N):
+            canvas.world_text(surface, camera, index, swarm[index, 0], swarm[index, 1], size=13,
+                              color=canvas.TEXT_MUTED, offset_px=(4, -4))
+        for i in range(N_shepherd):
+            canvas.world_text(surface, camera, f"S{i}", shepherd[i, 0], shepherd[i, 1], size=16,
+                              color=canvas.TEXT, offset_px=(8, -8))
+
+    surface.set_clip(old_clip)
+
+
+def _legend_entries(MODE):
+    entries = [("staying", "sheep, arrived"), ("moving", "sheep, moving")]
+    if MODE == 2:
+        entries.append(("hull_sheep", "sheep on convex hull"))
+    entries += [("drive", "shepherd, driving"), ("collect", "shepherd, collecting"),
+                ("tether", "drive / collect point"), ("link", "sheep being collected"),
+                ("mass", "centre of moving sheep")]
+    if MODE == 2:
+        entries += [("hull", "convex hull"), ("hull_center", "hull centre")]
+    if MODE == 3:
+        entries.append(("hull", "convex hull"))
+    if MODE == 4:
+        entries.append(("hull", "flock hulls"))
+    if MODE in (3, 4):
+        entries += [("sight", "shepherd sight line"), ("sight_center", "centre of visible sheep")]
+    entries.append(("target", "target"))
+    return entries
+
+
+def _legend_star(surface, center, color, size_px=6):
+    points = []
+    for index in range(10):
+        radius = size_px if index % 2 == 0 else size_px * 0.42
+        theta = -math.pi / 2 + index * math.pi / 5
+        points.append((center[0] + radius * math.cos(theta), center[1] + radius * math.sin(theta)))
+    pygame.draw.polygon(surface, color, points)
+
+
+def _legend_icon(layer, kind, cx, cy):
+    left, right = (cx - 11, cy), (cx + 11, cy)
+    if kind == "staying":
+        pygame.draw.circle(layer, canvas.SHEEP_STAYING, (cx, cy), 5, 1)
+    elif kind == "moving":
+        pygame.draw.circle(layer, canvas.SHEEP_MOVING, (cx, cy), 5, 1)
+    elif kind == "hull_sheep":
+        pygame.draw.circle(layer, canvas.SHEEP_MOVING, (cx, cy), 5)
+    elif kind in ("drive", "collect"):
+        color = canvas.SHEPHERD_DRIVE if kind == "drive" else canvas.SHEPHERD_COLLECT
+        pygame.draw.circle(layer, color + (SHEPHERD_ALPHA,), (cx, cy), 7)
+        pygame.draw.circle(layer, color + (220,), (cx, cy), 7, 1)
+    elif kind == "tether":
+        pygame.draw.line(layer, canvas.TETHER, left, right, 2)
+    elif kind in ("link", "hull"):
+        color, dash = (canvas.COLLECT_LINK, 2) if kind == "link" else (canvas.HULL, 3)
+        for x in range(left[0], right[0], dash + 4):
+            pygame.draw.line(layer, color, (x, cy), (min(x + dash, right[0]), cy), 2)
+    elif kind == "sight":
+        pygame.draw.line(layer, canvas.SIGHT + (SIGHT_ALPHA * 2,), left, right, 1)
+    elif kind == "mass":
+        _legend_star(layer, (cx, cy), canvas.MASS_CENTER)
+    elif kind == "hull_center":
+        _legend_star(layer, (cx, cy), canvas.HULL_CENTER)
+    elif kind == "sight_center":
+        _legend_star(layer, (cx, cy), canvas.SIGHT)
+    elif kind == "target":
+        pygame.draw.circle(layer, canvas.TARGET + (TARGET_ALPHA,), (cx, cy), 9, 2)
+        _legend_star(layer, (cx, cy), canvas.TARGET, 5)
+
+
+def draw_legend(surface, topleft, MODE):
+    entries = _legend_entries(MODE)
+    row, pad, icon_width, size = 20, 8, 30, 17
+    width = pad * 2 + icon_width + max(canvas.font(size).size(label)[0] for _, label in entries)
+    rect = pygame.Rect(topleft[0], topleft[1], width, pad * 2 + row * len(entries))
+    pygame.draw.rect(surface, canvas.PANEL, rect, border_radius=4)
+    pygame.draw.rect(surface, canvas.GRID, rect, 1, border_radius=4)
+    # Icons go on their own alpha layer so the translucent ones blend with the panel.
+    layer = pygame.Surface(rect.size, pygame.SRCALPHA)
+    for index, (kind, label) in enumerate(entries):
+        cy = pad + row * index + row // 2
+        _legend_icon(layer, kind, pad + icon_width // 2, cy)
+        canvas.text(surface, label, (rect.left + pad + icon_width, rect.top + cy), size, canvas.TEXT,
+                    anchor="midleft")
+    surface.blit(layer, rect.topleft)
+    return rect
+
+
+def _tick_step(span, target=8):
+    raw = span / target
+    magnitude = 10 ** math.floor(math.log10(raw))
+    for multiple in (1, 2, 5, 10):
+        if raw <= multiple * magnitude:
+            return multiple * magnitude
+    return 10 * magnitude
+
+
+def _draw_axes(surface, camera):
+    """Grid, frame and tick labels around the camera rect, in world units."""
+    rect = camera.rect
+    pygame.draw.rect(surface, (255, 255, 255), rect)
+    xmin, ymax = camera.to_world(rect.left, rect.top)
+    xmax, ymin = camera.to_world(rect.right, rect.bottom)
+    step = _tick_step(max(xmax - xmin, ymax - ymin))
+    for value in np.arange(math.ceil(xmin / step) * step, xmax + 1e-9, step):
+        px = camera.to_screen(value, 0)[0]
+        pygame.draw.line(surface, canvas.GRID, (px, rect.top), (px, rect.bottom - 1))
+        canvas.text(surface, f"{value:g}", (px, rect.bottom + 6), 18, canvas.TEXT_MUTED, anchor="midtop")
+    for value in np.arange(math.ceil(ymin / step) * step, ymax + 1e-9, step):
+        py = camera.to_screen(0, value)[1]
+        pygame.draw.line(surface, canvas.GRID, (rect.left, py), (rect.right - 1, py))
+        canvas.text(surface, f"{value:g}", (rect.left - 8, py), 18, canvas.TEXT_MUTED, anchor="midright")
+    pygame.draw.rect(surface, canvas.TEXT_MUTED, rect, 1)
+
+
+def render_frame(swarm, shepherd, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size, MODE,
+                 title=None, size=(1200, 900)):
+    surface = canvas.new_surface(size)
+    surface.fill(canvas.BACKGROUND)
+    left, top, right, bottom = 60, 50, LEGEND_WIDTH + 30, 40
+    area = pygame.Rect(left, top, size[0] - left - right, size[1] - top - bottom)
+
+    # Shrinks the plot rect to the world's aspect so the frame hugs the old axis limits.
+    world_w = Boundary_x - (-Boundary_x // 4)
+    world_h = Boundary_y - (-Boundary_y // 4)
+    scale = min(area.width / world_w, area.height / world_h)
+    plot = pygame.Rect(0, 0, int(world_w * scale), int(world_h * scale))
+    plot.midtop = area.midtop
+    camera = default_camera(Boundary_x, Boundary_y, plot)
+
+    _draw_axes(surface, camera)
+    draw_single(surface, camera, swarm, shepherd, Target_place_x, Target_place_y, Target_size, MODE)
+    pygame.draw.rect(surface, canvas.TEXT_MUTED, plot, 1)
+    if title is not None:
+        canvas.text(surface, title, (plot.centerx, top // 2), 26, canvas.TEXT, anchor="center")
+    draw_legend(surface, (plot.right + 16, plot.top), MODE)
+    return surface
 
 
 def draw_dynamic(Iterations, Data_agents, Data_shepherds, Space_x, Space_y, Target_place_x, Target_place_y,
-                 Target_size, L3, MODE, folder_path=None, title=None):
+                 Target_size, L3, MODE, folder_path=None, title=None, interval=100):
     N_sheep = Data_agents[:, :, 0].shape[0]
-    plt.figure(figsize=(8, 6), dpi=300)
-    plt.ion()
 
     if folder_path is None:
         folder_path = f"{os.getcwd()}/images"
-    
+
     # If the folder does not exist, create it.
     if not os.path.exists(folder_path):
         os.makedirs(folder_path)
@@ -167,68 +351,30 @@ def draw_dynamic(Iterations, Data_agents, Data_shepherds, Space_x, Space_y, Targ
             if file_ext.lower() in ['.png', '.mp4']:
                 os.remove(file_path)
 
-    for index in range(0, Iterations, 100):
-        plt.cla()
-        draw_single(Data_agents[:, :, index], Data_shepherds[:, :, index], Space_x, Space_y, Target_place_x,
-                    Target_place_y, Target_size, MODE)
+    for index in range(0, Iterations, interval):
+        frame_title = f"N_sheep = {N_sheep} | L3 = {L3:.4g} | Tick = {index}"
+        if title is not None:
+            frame_title = f"{title} | {frame_title}"
+        frame = render_frame(Data_agents[:, :, index], Data_shepherds[:, :, index], Space_x, Space_y,
+                             Target_place_x, Target_place_y, Target_size, MODE, title=frame_title)
+        canvas.save(frame, f"{folder_path}/{int(index / interval)}.png")
 
-        plt.title(f"N_sheep = {N_sheep} | L3 = {L3} | Tick = {index}")
-        plt.savefig(f"{folder_path}/{int(index / 100)}.png")
-
-    plt.ioff()
     return
 
 
 def plot_snapshot(Final_tick, swarm, shepherd, repetition, Boundary_x, Boundary_y,
-                  Target_place_x, Target_place_y, Target_size, title=None, filepath=None):
-    # create folder
-    folder_path = os.getcwd() + "/snapshot"
-    if not os.path.exists(folder_path):
-        os.makedirs(folder_path)
-    # create figure
-    plt.figure(figsize=(8, 6), dpi=300)
+                  Target_place_x, Target_place_y, Target_size, title=None, filepath=None, MODE=1):
     N_sheep = swarm.shape[0]
     N_shepherd = shepherd.shape[0]
-    # plot sheep
-    for index in range(N_sheep):
-        if swarm[index, 21] == 1:
-            # staying state
-            circles = plt.Circle((swarm[index, 0], swarm[index, 1]), radius=2.5, facecolor='none', edgecolor='b',
-                                 alpha=0.8)
-        else:
-            # moving state
-            circles = plt.Circle((swarm[index, 0], swarm[index, 1]), radius=2.5, facecolor='none', edgecolor='g',
-                                 alpha=0.8)
-        plt.gca().add_patch(circles)
-    # add arrow
-    plt.quiver(swarm[:, 0], swarm[:, 1], np.cos(swarm[:, 2]), np.sin(swarm[:, 2]), headwidth=3, headlength=4,
-               headaxislength=3.5, minshaft=4, minlength=1, color='g', scale_units='inches', scale=10)
-    # plot shepherd
-    plt.plot(shepherd[:, 0], shepherd[:, 1], marker='o', color='r', markersize=5, alpha=0.2)
-    plt.quiver(shepherd[:, 0], shepherd[:, 1], np.cos(shepherd[:, 2]), np.sin(shepherd[:, 2]), headwidth=3,
-               headlength=3, headaxislength=3.5, minshaft=4, minlength=1, color='r', scale_units='inches', scale=10)
-    # draw direct line between shepherd
-    for i in range(N_shepherd):
-        plt.plot([shepherd[i][14], shepherd[i][0]], [shepherd[i][15], shepherd[i][1]], color='cyan')
-
-    center_of_mass_x, center_of_mass_y = calculate_mass_center(swarm)
-
-    plt.plot(center_of_mass_x, center_of_mass_y, "r*", markersize=5)
-    plt.plot(Target_place_x, Target_place_y, "b*")
-    target_circle = plt.Circle((Target_place_x, Target_place_y), radius=Target_size, facecolor='none', edgecolor='b',
-                               alpha=0.5)
-    plt.gca().add_patch(target_circle)
-
-    plt.xlim(xmin=-100, xmax=Boundary_x)
-    plt.ylim(ymin=-100, ymax=Boundary_y)
 
     if title is None:
         title = f"Ns = {N_sheep} | N = {N_shepherd} | tick = {Final_tick} | R = {repetition}"
-    plt.title(title)
+    frame = render_frame(swarm, shepherd, Boundary_x, Boundary_y, Target_place_x, Target_place_y, Target_size,
+                         MODE, title=title)
 
     if filepath is None:
-        filepath = f'{folder_path}/N_sheep={N_sheep}_N_shepherd={N_shepherd}_repetition={repetition}.png'
-    plt.savefig(filepath)
+        filepath = f'{os.getcwd()}/snapshot/N_sheep={N_sheep}_N_shepherd={N_shepherd}_repetition={repetition}.png'
+    canvas.save(frame, filepath)
 
     return
 

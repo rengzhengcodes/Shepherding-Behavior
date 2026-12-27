@@ -1,11 +1,10 @@
-import os, json, random, shutil, subprocess, sys
+import argparse, os, json, random, shutil, subprocess, sys
 from joblib import Parallel, delayed
 from timeit import default_timer as timer
 import datetime
 from datetime import timedelta
 import numba as nb
 import numpy as np
-import matplotlib.pyplot as plt
 from basic.initiation import initiate, initiate_shepherd
 from basic.interaction import evolve, make_periodic_boundary
 from basic.save_data import save_data, save_data_L3, save_all
@@ -13,6 +12,7 @@ from basic.draw import draw_single, draw_dynamic, plot_snapshot
 from basic.create_network import create_metric_network, create_topological_network
 
 from basic import MODE, MORPHOLOGY
+from basic import charts as plt
 
 THREADS = -1
 DRAW = False
@@ -166,13 +166,19 @@ def run_morph(rep):
                     L3, MODE=MODE, folder_path=f"{folder_path}/repetition_{rep}")
         # Runs the ffmpeg command to create a video.
         # ffmpeg -framerate 10 -start_number 0 -i %d.png -c:v libx264 -r 30 -pix_fmt yuv420p output.mp4
-        subprocess.run(["ffmpeg", "-framerate", "10", 
-                        "-start_number", "0", "-i", 
-                        f"{folder_path}/repetition_{rep}/%d.png",
-                        "-c:v", "libx264", "-r", "30", "-pix_fmt", "yuv420p", 
-                        f"{folder_path}/MODE_{MODE}|Rep_{rep}|Final_{Final_tick}.mp4"])
-        # Deletes all the images.
-        shutil.rmtree(f"{folder_path}/repetition_{rep}")
+        if shutil.which("ffmpeg") is None:
+            print(f"ffmpeg not found, keeping the frames in {folder_path}/repetition_{rep}")
+        else:
+            encode = subprocess.run(["ffmpeg", "-y", "-framerate", "10",
+                                     "-start_number", "0", "-i",
+                                     f"{folder_path}/repetition_{rep}/%d.png",
+                                     "-c:v", "libx264", "-r", "30", "-pix_fmt", "yuv420p",
+                                     f"{folder_path}/MODE_{MODE}|Rep_{rep}|Final_{Final_tick}.mp4"])
+            # Deletes all the images, unless the video could not be made from them.
+            if encode.returncode == 0:
+                shutil.rmtree(f"{folder_path}/repetition_{rep}")
+            else:
+                print(f"ffmpeg failed, keeping the frames in {folder_path}/repetition_{rep}")
 
     # Output logging, print the final tick.
     results = {
@@ -205,8 +211,43 @@ def run_morph(rep):
     return results
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Batch runs of the shepherding simulation.")
+    parser.add_argument("--view", action="store_true",
+                        help="open the interactive PyGame viewer on this configuration instead of the batch run")
+    parser.add_argument("--draw", action="store_true", default=DRAW,
+                        help="write frames (and a video, if ffmpeg is installed) instead of the statistics")
+    parser.add_argument("--reps", type=int, default=reps, help=f"number of repetitions (default: {reps})")
+    parser.add_argument("--threads", type=int, default=THREADS,
+                        help=f"joblib workers, -1 for all cores (default: {THREADS})")
+    args = parser.parse_args(argv)
+    if args.reps < 1:
+        parser.error("--reps must be at least 1")
+    if args.threads == 0:
+        parser.error("--threads cannot be 0")
+    return args
+
+
+def view():
+    # Imported here so the batch workers never load the interface.
+    from basic.viewer import run_viewer
+    return run_viewer(N_sheep=N_sheep, N_shepherd=N_shepherd, mode=MODE, morphology=MORPHOLOGY, warmup=TICK,
+                      Space_x=Space_x, Space_y=Space_y, Target_place_x=Target_place_x,
+                      Target_place_y=Target_place_y, Target_size=Target_size, L3=L3, Iterations=Iterations)
+
+
 start = timer()
 if __name__ == '__main__':
+    args = parse_args()
+    if args.view:
+        view()
+        sys.exit()
+    # The workers get run_morph / run_target pickled together with these globals.
+    DRAW = args.draw
+    THREADS = args.threads
+    reps = args.reps
+    seeds = range(reps)
+
     successes = 0
     
     start = timer()
