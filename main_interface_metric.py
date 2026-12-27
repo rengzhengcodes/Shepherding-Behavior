@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from basic.initiation import initiate, initiate_shepherds
 from basic.interaction import evolve
 from basic.save_data import save_data, save_data_L3
-from basic.draw import draw_single, draw_dynamic, plot_snapshot
+from basic.draw import draw_single, draw_dynamic
 from basic.vision_functions import (
     drive_the_herd_using_vision,
     plot_snapshot_of_vision_field_dynamic,
