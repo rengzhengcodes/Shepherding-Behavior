@@ -7,7 +7,7 @@ from basic.vision_functions import (
     drive_the_herd_using_vision,
     collect_the_herd_using_vision,
 )
-from . import MORPHOLOGY
+from . import MODE, MORPHOLOGY
 
 
 @nb.jit(nopython=True)
@@ -630,8 +630,22 @@ def keep_distance_from_other_shepherd(shepherd):
 
 
 @nb.jit(nopython=True)
-def herd(agents, shepherd, target_place_x, target_place_y, MODE):
+def herd(agents, shepherd, target_place_x, target_place_y):
     max_agents_indexes = np.zeros(shepherd.shape[0])  # record the furthest agent index
+
+    # Nothing is moving, so there is nothing to herd: with an empty roaming set
+    # there is no center of mass, no convex hull and no furthest agent to speak
+    # of.  Modes 3 and 4 would take argmax over the empty visible hull and die
+    # with "attempt to get argmax of an empty sequence"; mode 2 would average an
+    # empty hull and send the shepherds to nan; modes 0 and 1 would keep
+    # steering them around a center of mass reported as (0, 0).
+    # Leave the shepherds untouched for this tick instead.  In the target
+    # experiment this state is the success condition, so the caller stops here
+    # anyway; it is only reachable when the flock is already inside the target
+    # circle before the shepherds are introduced.
+    if np.count_nonzero(agents[:, 21] == 0) == 0:
+        return shepherd, max_agents_indexes
+
     l0 = shepherd[0][3]
     # k = shepherd[0][4]
     # l1 = shepherd[0][5]  # distance from the center of mass to the drive point ###related to N
@@ -699,7 +713,7 @@ def herd(agents, shepherd, target_place_x, target_place_y, MODE):
             identify_flocks(agents, max(agents[0][3], agents[0][5]))
         case _:
             raise NotImplementedError(
-                "Mode {MODE} does not have pre-processing implemented."
+                f"Mode {MODE} does not have pre-processing implemented."
             )
 
     # d_furthest = shepherd[0][12]    # L2
@@ -813,7 +827,7 @@ def herd(agents, shepherd, target_place_x, target_place_y, MODE):
                     )
                 case _:
                     raise NotImplementedError(
-                        "Mode {MODE} does not have drive mode implemented."
+                        f"Mode {MODE} does not have drive mode implemented."
                     )
 
             # calculate the attraction force from the target;
@@ -875,7 +889,7 @@ def herd(agents, shepherd, target_place_x, target_place_y, MODE):
                     max_agent_index = visible_hulls_section[max_agent_index]
                 case _:
                     raise NotImplementedError(
-                        "Mode {MODE} does not have furthest agent identification implemented."
+                        f"Mode {MODE} does not have furthest agent identification implemented."
                     )
 
             match MODE:
@@ -907,7 +921,7 @@ def herd(agents, shepherd, target_place_x, target_place_y, MODE):
                         shepherd[shepherd_index][16] = int(max_agent_index)
                 case _:
                     raise NotImplementedError(
-                        "Mode {MODE} does not have collect agent identification implemented."
+                        f"Mode {MODE} does not have collect agent identification implemented."
                     )
 
             # if the drive agent is staying, then switch to collect mode:  ??? to be checked;
@@ -1016,7 +1030,7 @@ def herd(agents, shepherd, target_place_x, target_place_y, MODE):
                     )
                 case _:
                     raise NotImplementedError(
-                        "Mode {MODE} does not have collect mode implemented."
+                        f"Mode {MODE} does not have collect mode implemented."
                     )
 
             # repulsion from other shepherd and attraction from the furthest agent;
@@ -1050,7 +1064,7 @@ def herd(agents, shepherd, target_place_x, target_place_y, MODE):
                         shepherd[shepherd_index][13] = 1.0  # drive_mode_true
                 case _:
                     raise NotImplementedError(
-                        "Mode {MODE} does not have a way to exit collect mode."
+                        f"Mode {MODE} does not have a way to exit collect mode."
                     )
 
         # calculate the linear speed and angular speed;
@@ -1097,13 +1111,13 @@ def make_periodic_boundary(agents, space_x, space_y):
 
 
 @nb.jit(nopython=True)
-def evolve(agents, shepherd, Target_place_x, Target_place_y, Target_size, MODE):
+def evolve(agents, shepherd, Target_place_x, Target_place_y, Target_size):
     # network_matrix = create_metric_network((agents, R, Fov))
     # agent-agent, agent-shepherd interaction;
     agents_update = update(agents, shepherd, Target_place_x, Target_place_y)
     # shepherd switch between collect and drive mode;
     shepherd_update, max_agents_indexes = herd(
-        agents, shepherd, Target_place_x, Target_place_y, MODE
+        agents, shepherd, Target_place_x, Target_place_y
     )
     # update agents state
     agents_update = update_agents_state(
