@@ -1,2 +1,2 @@
-MORPHOLOGY = True
-MODE = 1
+MORPHOLOGY = False
+MODE = 4
