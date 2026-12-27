@@ -200,15 +200,10 @@ def update(agents, shepherd, target_x, target_y):
             f_x = np.cos(angle_agent_target) * distance_agent_target * 0.1
             f_y = np.sin(angle_agent_target) * distance_agent_target * 0.1
 
-        v_dot = f_x * np.cos(agents[agent_index][AGENT_ANGLE]) + f_y * np.sin(
-            agents[agent_index][AGENT_ANGLE]
-        )
-        w_dot = (
-            -f_x * np.sin(agents[agent_index][AGENT_ANGLE])
-            + f_y * np.cos(agents[agent_index][AGENT_ANGLE])
-        ) * (
-            1 / v0
-        )  # inertia
+        angle = agents[agent_index][AGENT_ANGLE]
+        v_dot = f_x * np.cos(angle) + f_y * np.sin(angle)
+        # inertia
+        w_dot = (-f_x * np.sin(angle) + f_y * np.cos(angle)) * (1 / v0)
 
         w_dot = min(w_dot, max_turning_angle)
         w_dot = max(w_dot, -max_turning_angle)
@@ -217,18 +212,14 @@ def update(agents, shepherd, target_x, target_y):
 
         agents[agent_index][AGENT_X] = (
             agents[agent_index][AGENT_X]
-            + (v0 + v_dot)
-            * np.cos(agents[agent_index][AGENT_ANGLE])
-            * tick_time
+            + (v0 + v_dot) * np.cos(angle) * tick_time
         )
         agents[agent_index][AGENT_Y] = (
             agents[agent_index][AGENT_Y]
-            + (v0 + v_dot)
-            * np.sin(agents[agent_index][AGENT_ANGLE])
-            * tick_time
+            + (v0 + v_dot) * np.sin(angle) * tick_time
         )
         agents[agent_index][AGENT_ANGLE] = transform_angle(
-            agents[agent_index][AGENT_ANGLE] + (w_dot + Dr) * tick_time
+            angle + (w_dot + Dr) * tick_time
         )
     return agents
 
