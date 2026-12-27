@@ -955,16 +955,10 @@ def herd(agents, shepherd, target_place_x, target_place_y):
             match MODE:
                 case 1:
                     # max_angle_target_to_agent +: clockwise, -: anti-clockwise; threshold = np.pi/3
-                    if (
+                    strays = (
                         np.absolute(max_angle_target_to_agent)
                         > Angle_Threshold_Collection
-                    ) and (agents[max_agent_index][AGENT_STATE] == 0.0):
-                        # collect_mode = true
-                        shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
-                        # lock the ID of the furthest agent for the collect mode;
-                        shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT] = int(
-                            max_agent_index
-                        )
+                    )
                 case 0 | 2 | 3 | 4:
                     agent_x = agents[int(max_agent_index)][AGENT_X]
                     agent_y = agents[int(max_agent_index)][AGENT_Y]
@@ -974,24 +968,17 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                             agent_x, agent_y, center_of_mass_x, center_of_mass_y
                         )
                     )
-                    # switch to the collect mode if the furthest agent are far enough from the center,
-                    # and moving outside the target circle;
-                    if (distance_agent_mass > d_furthest) and (
-                        agents[max_agent_index][AGENT_STATE] == 0.0
-                    ):
-                        # collect_mode = true
-                        shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
-                        # lock the ID of the furthest agent for the collect mode;
-                        shepherd[shepherd_index][SHEPHERD_COLLECT_AGENT] = int(
-                            max_agent_index
-                        )
+                    strays = distance_agent_mass > d_furthest
                 case _:
                     raise NotImplementedError(
                         f"Mode {MODE} does not have collect agent identification implemented."
                     )
 
-            # if the drive agent is staying, then switch to collect mode:  ??? to be checked;
-            if agents[current_drive_agent_id][AGENT_STATE]:
+            # switch to collect mode if the furthest agent strays while moving,
+            # or if the drive agent is staying:  ??? to be checked;
+            if (
+                strays and agents[max_agent_index][AGENT_STATE] == 0.0
+            ) or agents[current_drive_agent_id][AGENT_STATE]:
                 # collect_mode = true
                 shepherd[shepherd_index][SHEPHERD_STATE] = 0.0
                 # lock the ID of the furthest agent for the collect mode;
