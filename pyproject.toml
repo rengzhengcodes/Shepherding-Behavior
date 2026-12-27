@@ -1,0 +1,3 @@
+[tool.black]
+# The Google Python style guide's line length; black's other defaults already match it.
+line-length = 80
