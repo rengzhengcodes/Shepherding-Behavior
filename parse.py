@@ -1,6 +1,7 @@
 # Creates results folder if it does not exist
 import json
 import os
+from types import SimpleNamespace
 import numpy as np
 from basic import MODE
 from basic.results import RunResult
@@ -11,7 +12,16 @@ folder = f"{os.getcwd()}/results/morphology_attraction_naïve/{MODE}"
 # Gets latest txt file in folder.
 filename = [file for file in os.listdir(folder) if file.endswith(".txt")][-1]
 with open(os.path.join(folder, filename), "r") as f:
-    results = [RunResult(**record) for record in json.load(f)]
+    # Files written before the keys were renamed capitalise them, and only
+    # these two fields are read below.
+    results = [
+        (
+            SimpleNamespace(success=r["Success"], final_tick=r["Final_tick"])
+            if "Success" in r
+            else RunResult(**r)
+        )
+        for r in json.load(f)
+    ]
 
 # Prints out result summary.
 successes = sum(result.success for result in results)

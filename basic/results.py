@@ -14,13 +14,15 @@ class RunResult:
 
     Attributes:
         experiment_type: Which driver produced this record.
-        space_x: Horizontal extent of the area the sheep start in.
-        space_y: Vertical extent of the area the sheep start in.
+        space_x: Upper bound of the sheep's starting x. They start in
+            [-space_x, space_x] for morphology and [50, space_x] for target.
+        space_y: The same for y.
         target_x: x of the target the run was driven towards.
         target_y: y of the target the run was driven towards.
         target_size: Radius the success criterion was measured against.
-        boundary_x: Horizontal extent of the area shown when drawing.
-        boundary_y: Vertical extent of the area shown when drawing.
+        boundary_x: Upper x limit of the drawing, which spans
+            [-boundary_x // 4, boundary_x]. Only the morphology run draws.
+        boundary_y: The same for y.
         tick: Flocking ticks before the shepherds are introduced.
         iterations: Maximum number of ticks with the shepherds.
         n_shepherd: Number of shepherds.
