@@ -15,6 +15,9 @@ from basic.create_network import (
     create_metric_network,
     create_topological_network,
 )
+from basic.columns import (
+    AGENT_STATE,
+)
 
 # N_sheep = 200
 # N_shepherd = 1
@@ -82,7 +85,7 @@ if __name__ == "__main__":
                 max_agents_indexes  # only two dimension
             )
             # stop program if all the sheep are in the "staying" mode;
-            if sum(agents[:, 21]) == N_sheep:  # finish
+            if sum(agents[:, AGENT_STATE]) == N_sheep:  # finish
                 Final_tick = tick
                 break
             # try to create network
