@@ -77,3 +77,22 @@ SHEPHERD_L3 = 19  # distance kept from other shepherds
 SHEPHERD_DRIVE_AGENT = 20
 SHEPHERD_DRIVE_SAFE_DISTANCE = 21  # set but never read
 SHEPHERD_COLUMNS = 22
+
+# Columns the simulation never reads. trace_run.py --overwrite checks it.
+AGENT_NEVER_READ = (
+    AGENT_ALIGNMENT_DISTANCE,
+    AGENT_UNUSED_8,
+    AGENT_UNUSED_9,
+    AGENT_ALPHA,
+    AGENT_BETA,
+    AGENT_FOV,
+    AGENT_TARGET_SIZE,
+)
+SHEPHERD_NEVER_READ = (
+    SHEPHERD_K,
+    SHEPHERD_L1,
+    SHEPHERD_MAX_TURNING_RATE,
+    SHEPHERD_L2,
+    SHEPHERD_DRIVE_ANGLE,
+    SHEPHERD_DRIVE_SAFE_DISTANCE,
+)

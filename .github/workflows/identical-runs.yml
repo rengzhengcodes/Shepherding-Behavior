@@ -1,0 +1,52 @@
+name: Identical runs
+
+# Runs test.py's simulation to the end for three seeds and compares every byte
+# of the sheep and shepherd arrays after every tick (see trace_run.py).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: identical-runs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  identical-runs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 42, 2027]
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Run
+        run: python trace_run.py ${{ matrix.seed }} "$RUNNER_TEMP/run.txt"
+      - name: The never-read columns do not change the run
+        run: |
+          python trace_run.py ${{ matrix.seed }} "$RUNNER_TEMP/overwritten.txt" --overwrite
+          cmp "$RUNNER_TEMP/run.txt" "$RUNNER_TEMP/overwritten.txt"
+      # Fails when a pull request changes the simulation, on purpose or not.
+      - name: The run is the same as on the base branch
+        if: github.event_name == 'pull_request'
+        working-directory: base
+        run: |
+          python ../trace_run.py ${{ matrix.seed }} "$RUNNER_TEMP/base.txt"
+          cmp "$RUNNER_TEMP/run.txt" "$RUNNER_TEMP/base.txt"
