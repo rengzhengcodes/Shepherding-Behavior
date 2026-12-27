@@ -59,6 +59,61 @@ def seed_run(seed: int):
     np.random.seed(seed)
 
 
+def build_results(
+    experiment_type: str,
+    target_x: float,
+    target_y: float,
+    target_size: float,
+    rep: int,
+    final_tick: int,
+    success: bool,
+) -> dict:
+    """
+    Builds the result record for one repetition.
+
+    Both experiments emit the same keys so that a run of either can be loaded
+    into one table. Keys are snake_case throughout; `target_*` describe the
+    target the simulation was actually driven towards, which for the morphology
+    experiment is the flock centroid and its containment radius rather than the
+    static TARGET_* constants.
+
+    Args:
+        @param experiment_type: Which driver produced this record.
+        @param target_x: x of the target the run was driven towards.
+        @param target_y: y of the target the run was driven towards.
+        @param target_size: Radius the success criterion was measured against.
+        @param rep: The repetition number, which is also the seed.
+        @param final_tick: Tick the run stopped on.
+        @param success: Whether the run met its success criterion.
+
+    @return: The result record.
+    """
+    return {
+        # Which experiment this record came from.
+        "experiment_type": experiment_type,
+        # Static parameters, for reference.
+        "space_x": SPACE_X,
+        "space_y": SPACE_Y,
+        "target_x": float(target_x),
+        "target_y": float(target_y),
+        "target_size": float(target_size),
+        # Viewing parameters.
+        "boundary_x": BOUNDARY_X,
+        "boundary_y": BOUNDARY_Y,
+        "tick": TICK,
+        "iterations": ITERATIONS,
+        # Model parameters.
+        "n_shepherd": N_SHEPHERD,
+        "n_sheep": N_SHEEP,
+        "l3": float(L3),
+        "repetition": rep,
+        "mode": MODE,
+        # Results.
+        "final_tick": final_tick,
+        "success": bool(success),
+    }
+
+
 def run_target(rep):
     """
     Runs the point-to-point herding simulation.
@@ -72,7 +127,7 @@ def run_target(rep):
     # self-organized flocking
     for tick in range(TICK):
         agents_update, shepherd_update, max_agents_indices = evolve(
-            agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE, MODE=MODE
+            agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE
         )
         agents = agents_update
         shepherd = shepherd_update
@@ -86,7 +141,7 @@ def run_target(rep):
     for tick in range(ITERATIONS):
         # start evolve function
         agents_update, shepherd_update, max_agents_indices = evolve(
-            agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE, MODE=MODE
+            agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE
         )
         # update data
         agents = agents_update
@@ -102,31 +157,15 @@ def run_target(rep):
             break
 
     # Output logging, print the final tick.
-    results = {
-        # Static parameters, for reference.
-        "Space_x": SPACE_X,
-        "Space_y": SPACE_Y,
-        "Target_place_x": TARGET_X,
-        "Target_place_y": TARGET_Y,
-        "Target_size": TARGET_SIZE,
-        # Viewing parameters.
-        "Boundary_x": BOUNDARY_X,
-        "Boundary_y": BOUNDARY_Y,
-        "TICK": TICK,
-        "Iterations": ITERATIONS,
-        # Model parameters
-        "N_shepherd": N_SHEPHERD,
-        "N_sheep": N_SHEEP,
-        "L3": L3,
-        "Repetition": rep,
-        "MODE": MODE,
-        # Results
-        "Final_tick": final_tick,
-        "Success": bool(np.all(agents[:, 21] == 1)),
-        "Experiment_type": "Target",
-    }
-
-    return results
+    return build_results(
+        experiment_type="target",
+        target_x=TARGET_X,
+        target_y=TARGET_Y,
+        target_size=TARGET_SIZE,
+        rep=rep,
+        final_tick=final_tick,
+        success=bool(np.all(agents[:, 21] == 1)),
+    )
 
 
 def run_morph(rep):
@@ -144,7 +183,7 @@ def run_morph(rep):
         # Defines the target as the global center of mass.
         center: tuple[float, float] = (np.mean(agents[:, 0]), np.mean(agents[:, 1]))
         agents, shepherds, max_agents_indices = evolve(
-            agents, shepherds, *center, TARGET_SIZE, MODE=MODE
+            agents, shepherds, *center, TARGET_SIZE
         )
     # prepare the shepherds and record data
     shepherds = initiate_shepherds(N_SHEPHERD, N_SHEEP, L3)
@@ -157,15 +196,13 @@ def run_morph(rep):
     # continue the sheep data with shepherds
     success: bool = False  # whether the simulation was successful
     #! @note L2 is defined in initiate_agent and copied here for brevity.
-    # Loop-invariant, so hoisted out.
+    # Loop-invariant, so hoisted out: it is also reported in the results.
     l2 = 10 * (np.sqrt(N_SHEEP)) * 2 / 3
     for tick in range(ITERATIONS):
         # Defines the target as the global center of mass.
         center: tuple[float, float] = (np.mean(agents[:, 0]), np.mean(agents[:, 1]))
         # start evolve function
-        agents, shepherds, max_agents_indices = evolve(
-            agents, shepherds, *center, l2, MODE=MODE
-        )
+        agents, shepherds, max_agents_indices = evolve(agents, shepherds, *center, l2)
         # save data
         data_agents[:, :, tick] = agents
         data_shepherds[:, :, tick] = shepherds
@@ -213,38 +250,24 @@ def run_morph(rep):
                 "30",
                 "-pix_fmt",
                 "yuv420p",
-                f"{folder_path}/MODE_{MODE}|Rep_{rep}|Final_{final_tick}.mp4",
-            ]
+                f"{folder_path}/MODE_{MODE}|Rep_{rep}|final_{final_tick}.mp4",
+            ],
+            check=True,
         )
         # Deletes all the images.
         shutil.rmtree(f"{folder_path}/repetition_{rep}")
 
     # Output logging, print the final tick.
-    results = {
-        # Static parameters, for reference.
-        "Space_x": SPACE_X,
-        "Space_y": SPACE_Y,
-        "Target_place_x": center[0],
-        "Target_place_y": center[1],
-        "Target_size": TARGET_SIZE,
-        # Viewing parameters.
-        "Boundary_x": BOUNDARY_X,
-        "Boundary_y": BOUNDARY_Y,
-        "TICK": TICK,
-        "Iterations": ITERATIONS,
-        # Model parameters
-        "N_shepherd": N_SHEPHERD,
-        "N_sheep": N_SHEEP,
-        "L3": L3,
-        "Repetition": rep,
-        "MODE": MODE,
-        # Results
-        "Final_tick": final_tick,
-        "Success": success,
-        "Experiment_type": "Morphology",
-    }
-
-    return results
+    # Morphology success is judged against l2, so l2 is reported as the target size.
+    return build_results(
+        experiment_type="morphology",
+        target_x=center[0],
+        target_y=center[1],
+        target_size=l2,
+        rep=rep,
+        final_tick=final_tick,
+        success=success,
+    )
 
 
 if __name__ == "__main__":
@@ -253,7 +276,7 @@ if __name__ == "__main__":
         delayed(run_morph if MORPHOLOGY else run_target)(seed) for seed in seeds
     )
     end = timer()
-    print("Elapsed time: ", timedelta(seconds=end - start))
+    print(f"Elapsed time: {timedelta(seconds=end - start)}")
 
     # Saves stats if we're not making figures.
     if not DRAW:
@@ -273,22 +296,22 @@ if __name__ == "__main__":
             json.dump(sims, f)
 
         # Prints out result summary.
-        successes = sum(result["Success"] for result in sims)
+        successes = sum(result["success"] for result in sims)
         print(f"Success rate: {successes/REPS}")
 
         # Retrieves all final ticks.
-        final_ticks = [result["Final_tick"] for result in sims]
+        final_ticks = [result["final_tick"] for result in sims]
         print(f"Average final tick: {np.mean(final_ticks)}")
         print(f"Standard deviation: {np.std(final_ticks)}")
         print(f"Minimum final tick: {np.min(final_ticks)}")
-        print(f"Maximum final tick: {np.max(final_ticks)}")
+        print(f"maximum final tick: {np.max(final_ticks)}")
 
         # Creates a histogram of final ticks.
         plt.figure()
         plt.title(
-            f"Final Tick Distribution: Mode {MODE}, {N_SHEEP} Sheep, {N_SHEPHERD} Shepherds"
+            f"final Tick Distribution: Mode {MODE}, {N_SHEEP} Sheep, {N_SHEPHERD} Shepherds"
         )
-        plt.xlabel("Final tick")
+        plt.xlabel("final tick")
         plt.ylabel("Number of samples")
         plt.hist(final_ticks, bins=20)
         plt.savefig(
