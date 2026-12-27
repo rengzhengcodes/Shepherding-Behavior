@@ -18,7 +18,7 @@ def create_distance_matrix(agents):
     for agent_index in range(num_agents):
         for neighbor_index in range(num_agents):
             if agent_index != neighbor_index:
-                r_ij, theta_ij = get_relative_distance_angle(
+                r_ij, _ = get_relative_distance_angle(
                     agents[agent_index][AGENT_X],
                     agents[agent_index][AGENT_Y],
                     agents[neighbor_index][AGENT_X],

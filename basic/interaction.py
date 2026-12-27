@@ -134,7 +134,7 @@ def update_agents_state(agents, target_x, target_y, target_size):
     for agent_index in range(agents.shape[0]):
         agent_x = agents[agent_index][AGENT_X]
         agent_y = agents[agent_index][AGENT_Y]
-        distance, angle = get_relative_distance_angle(
+        distance, _ = get_relative_distance_angle(
             target_x, target_y, agent_x, agent_y
         )
         if distance < target_size and not MORPHOLOGY:
@@ -164,10 +164,9 @@ def update(agents, shepherd, target_x, target_y):
         get_agent_forces(agents)
     )
     # calculate agent-shepherd repulsion force
-    num_shepherd_avoid, f_shepherd_force_x, f_shepherd_force_y = (
-        get_shepherd_force(agents, shepherd)
+    _, f_shepherd_force_x, f_shepherd_force_y = get_shepherd_force(
+        agents, shepherd
     )
-    Target_size = 100
 
     for agent_index in range(agents.shape[0]):
         if num_avoid[agent_index] != 0:  #### first priority!!!
@@ -196,7 +195,6 @@ def update(agents, shepherd, target_x, target_y):
                     agents[agent_index][AGENT_Y],
                 )
             )
-            # if abs(Target_size - distance_agent_target) < 20:  # near the wall
             f_x = np.cos(angle_agent_target) * distance_agent_target * 0.1
             f_y = np.sin(angle_agent_target) * distance_agent_target * 0.1
 
@@ -229,11 +227,10 @@ def get_furthest_agent(
     agents, shepherd_x, shepherd_y, target_place_x, target_place_y
 ):
     num_agents = agents.shape[0]
-    angle_herd_agents = np.zeros(agents.shape[0])
     distance_herd_agents = np.zeros(agents.shape[0])
     dirt_angles_of_target_to_agent = np.zeros(agents.shape[0])
 
-    r_target, angle_target_herd = get_relative_distance_angle(
+    _, angle_target_herd = get_relative_distance_angle(
         target_place_x, target_place_y, shepherd_x, shepherd_y
     )
     for agent_index in range(num_agents):
@@ -244,7 +241,6 @@ def get_furthest_agent(
             r_agent_herd, angle_agent_herd = get_relative_distance_angle(
                 agent_x, agent_y, shepherd_x, shepherd_y
             )
-            angle_herd_agents[agent_index] = angle_agent_herd  # [-pi, pi]
             dirt_angle_from_target_to_herd = transform_angle(
                 angle_target_herd - angle_agent_herd
             )  # [-pi, pi]
@@ -254,7 +250,6 @@ def get_furthest_agent(
             )
             distance_herd_agents[agent_index] = r_agent_herd
 
-    # max_agent_index = int(np.argmax(np.absolute(angle_herd_agents)))  # +: clockwise, -: anti-clockwise
     max_agent_index = int(
         np.argmax(np.absolute(dirt_angles_of_target_to_agent))
     )  # +: clockwise, -: anti-clockwise

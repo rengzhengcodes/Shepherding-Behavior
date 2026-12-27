@@ -367,10 +367,6 @@ def drive_the_herd_using_vision(
     agents_projection = calculate_projection(
         agents, shepherd_x, shepherd_y
     )  # 0: projection_pos, 1: projection_half_wid;
-    # get the relative angle between shepherd and target;
-    target_distance, target_projection = get_relative_distance_angle(
-        target_place_x, target_place_y, shepherd_x, shepherd_y
-    )
     # find the drive point and calculate the force attraction from the drive point;
     #
     # a. find the closest agent---> maximum agent_project;
@@ -382,7 +378,7 @@ def drive_the_herd_using_vision(
     L0 = 20  # safe distance from agent
 
     # calculate the distance, angle between the center of the mass and the shepherd;
-    distance_agent_target, angle_agent_target = get_relative_distance_angle(
+    _, angle_agent_target = get_relative_distance_angle(
         x, y, target_place_x, target_place_y
     )
     # angle_mass_target: from the target place to the mass
