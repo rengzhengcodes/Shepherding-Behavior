@@ -44,7 +44,7 @@ BOUNDARY_X = TARGET_X + TARGET_SIZE + 300
 BOUNDARY_Y = TARGET_Y + TARGET_SIZE + 300
 
 
-TICK = 5000
+TICK = 1000
 ITERATIONS = 200000
 
 L3 = np.sqrt(N_SHEEP / N_SHEPHERD) * 5  # average flock radius per shepherd
