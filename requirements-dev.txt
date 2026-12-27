@@ -1,0 +1,6 @@
+# Formatter and linter, pinned so local runs match CI (.github/workflows/lint.yml).
+# Run both from the repository root:
+#   black .
+#   git ls-files -z '*.py' | xargs -0 pylint
+black==26.5.1
+pylint==4.2.1

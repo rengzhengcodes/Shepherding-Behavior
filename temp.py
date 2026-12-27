@@ -4,7 +4,10 @@ import os, sys
 import h5py
 from timeit import default_timer as timer
 from datetime import timedelta
-from basic.create_network import create_metric_network, create_topological_network
+from basic.create_network import (
+    create_metric_network,
+    create_topological_network,
+)
 
 # dis = np.array([[1,28,14,25,9,3],[1,28,14,np.nan,9,3],[1,28,14,np.inf,9,3],[1,2,14,25,9,3]])
 # print(dis)
@@ -54,23 +57,25 @@ from basic.create_network import create_metric_network, create_topological_netwo
 # d = np.hstack((a, b, c))
 # print(d)
 
+
 def connect_data(Data_agents, Data_shepherds):
 
     # grab meaningful data
     agent_pos = Data_agents[:, 0:3, :]
-    agent_state = Data_agents[:, 20:21, :]         #1: staying mode
+    agent_state = Data_agents[:, 20:21, :]  # 1: staying mode
 
     shepherd_pos = Data_shepherds[:, 0:3, :]
-    shepherd_state = Data_shepherds[:, 12:13, :]   #1: drive mode
+    shepherd_state = Data_shepherds[:, 12:13, :]  # 1: drive mode
 
     Data = np.hstack((agent_pos, agent_state, shepherd_pos, shepherd_state))
     print(Data.shape)
     return Data
 
+
 def read_hdf5_data():
     # get directory for the path
     directory = os.getcwd() + "/data/"
-    file_name = 'N_sheep=400_N_shepherd=2_Final_tick=200000_Repetition=0.hdf5'
+    file_name = "N_sheep=400_N_shepherd=2_Final_tick=200000_Repetition=0.hdf5"
     with h5py.File(directory + file_name, "r") as f:
         print(f.keys())
         agents = f.get("agent_data")[:]
@@ -85,9 +90,10 @@ def read_hdf5_data():
         print(agents_state.shape)
     return
 
+
 start = timer()
 read_hdf5_data()
 
 end = timer()
-print(timedelta(seconds=end-start))
+print(timedelta(seconds=end - start))
 # print(timer())

@@ -18,21 +18,37 @@ def plot_multi_states(shepherd_state, N_sheep, Iterations):
         # print(shepherd_index)
         plt.subplot(N_shepherd + 1, 1, shepherd_index + 1)
         y = shepherd_state[shepherd_index, 0:Iterations]  # 1.0  drive_mode_true
-        plt.plot(x, y, 'b-')
+        plt.plot(x, y, "b-")
         plt.ylabel("Shepherd" + str(shepherd_index))
         if shepherd_index == 0:
-            plt.title("N_shepherd=" + str(N_shepherd) + "_N_sheep=" + str(N_sheep) + "_Final_tick=" + str(Iterations))
+            plt.title(
+                "N_shepherd="
+                + str(N_shepherd)
+                + "_N_sheep="
+                + str(N_sheep)
+                + "_Final_tick="
+                + str(Iterations)
+            )
     # subplot difference state
     difference = np.zeros(Iterations)
     for index in range(Iterations):
-        if sum(shepherd_state[:, index]) != 0 and sum(shepherd_state[:, index]) != N_shepherd:
+        if (
+            sum(shepherd_state[:, index]) != 0
+            and sum(shepherd_state[:, index]) != N_shepherd
+        ):
             difference[index] = 1
     # print("difference:", sum(difference))
     plt.subplot(N_shepherd + 1, 1, N_shepherd + 1)
-    plt.plot(x, difference, 'r-')
+    plt.plot(x, difference, "r-")
     plt.ylabel("difference")
     plt.xlabel("Time (s)")
-    plt.savefig("./figures/state_of_shepherd=" + str(N_shepherd)+"_N_sheep="+str(N_sheep) + ".png")
+    plt.savefig(
+        "./figures/state_of_shepherd="
+        + str(N_shepherd)
+        + "_N_sheep="
+        + str(N_sheep)
+        + ".png"
+    )
     plt.show()
     return
 
@@ -46,11 +62,23 @@ def calculate_pairwise_differ_states(shepherd_states_data, Iterations):
         for start_index in range(N_shepherd - 1):
             for end_index in range(start_index + 1, N_shepherd):
                 count = count + 1
-                if shepherd_states_data[start_index, tick] != shepherd_states_data[end_index, tick]:
+                if (
+                    shepherd_states_data[start_index, tick]
+                    != shepherd_states_data[end_index, tick]
+                ):
                     difference[tick] = difference[tick] + 1
         difference[tick] = difference[tick] / count  # N_shepherd
     value = sum(difference)
-    print("N_shepherd:", N_shepherd, "count:", count, "difference:", value, "iterations", iterations)
+    print(
+        "N_shepherd:",
+        N_shepherd,
+        "count:",
+        count,
+        "difference:",
+        value,
+        "iterations",
+        iterations,
+    )
     return value
 
 
@@ -60,10 +88,20 @@ def calculate_differ_states(shepherd_states_data, Iterations):
     iterations = Iterations
     difference = np.zeros(iterations)
     for index in range(iterations):
-        if sum(shepherd_states_data[:, index]) != 0 and sum(shepherd_states_data[:, index]) != N_shepherd:
+        if (
+            sum(shepherd_states_data[:, index]) != 0
+            and sum(shepherd_states_data[:, index]) != N_shepherd
+        ):
             difference[index] = 1
     value = sum(difference)
-    print("N_shepherd:", N_shepherd, "difference:", value, "iterations", iterations)
+    print(
+        "N_shepherd:",
+        N_shepherd,
+        "difference:",
+        value,
+        "iterations",
+        iterations,
+    )
     return value
 
 
@@ -99,7 +137,9 @@ def get_final_tick(file_name):
 # file_name = "N_sheep=100_N_shepherd=2_L3=0_Final_tick=59666_Repetition=6.hdf5"
 ###########################################################################
 directory = "/media/yateng/Extreme SSD/L3=20/N_sheep=300/"
-file_name = "N_sheep=300_N_shepherd=3_L3=20_Final_tick=105701_Repetition=18" + ".hdf5"
+file_name = (
+    "N_sheep=300_N_shepherd=3_L3=20_Final_tick=105701_Repetition=18" + ".hdf5"
+)
 ###########################################################################
 path = directory + file_name
 agents_pos, agents_state, shepherd_pos, shepherd_state = read_hdf5_data(path)
@@ -120,7 +160,14 @@ def calculate_time_in_different_modes(N_shepherd):
     collect_mode = dict([])
     L3 = 0
     for sheep_index in range(100, 500, 100):
-        keyword = "N_sheep=" + str(sheep_index) + "_N_shepherd=" + str(N_shepherd) + "_L3=" + str(L3)
+        keyword = (
+            "N_sheep="
+            + str(sheep_index)
+            + "_N_shepherd="
+            + str(N_shepherd)
+            + "_L3="
+            + str(L3)
+        )
         # print(keyword)
         drive_ratio = []
         collect_ratio = []
@@ -129,12 +176,16 @@ def calculate_time_in_different_modes(N_shepherd):
                 if keyword in file:
                     print(file)
                     path = directory + file
-                    agents_pos, agents_state, shepherd_pos, shepherd_state = read_hdf5_data(path)
+                    agents_pos, agents_state, shepherd_pos, shepherd_state = (
+                        read_hdf5_data(path)
+                    )
                     Iterations = get_final_tick(file)
                     # plot_multi_states(shepherd_state, sheep_index, Iterations)
                     # print("Iterations:", Iterations)
                     drive_ratio.append(np.sum(shepherd_state) / Iterations)
-                    collect_ratio.append(1 - np.sum(shepherd_state) / Iterations)
+                    collect_ratio.append(
+                        1 - np.sum(shepherd_state) / Iterations
+                    )
                     # print(len(drive_ratio))
                     # print(shepherd_state)
         count = count + 1
@@ -183,7 +234,14 @@ def calculate_multi_difference(N_sheep, L3):
     count = 0
     matrix = np.zeros(4, dtype=float)
     for n_shepherd in range(2, 6):  # 6
-        keyword = "N_sheep=" + str(N_sheep) + "_N_shepherd=" + str(n_shepherd) + "_L3=" + str(L3)
+        keyword = (
+            "N_sheep="
+            + str(N_sheep)
+            + "_N_shepherd="
+            + str(n_shepherd)
+            + "_L3="
+            + str(L3)
+        )
         print(keyword)
         states = []
         for file in files:
@@ -191,11 +249,18 @@ def calculate_multi_difference(N_sheep, L3):
                 if keyword in file:
                     # print(file)
                     path = directory + file
-                    agents_pos, agents_state, shepherd_pos, shepherd_state = read_hdf5_data(path)
+                    agents_pos, agents_state, shepherd_pos, shepherd_state = (
+                        read_hdf5_data(path)
+                    )
                     Iterations = get_final_tick(file)
                     # print("Iterations:", Iterations)
                     # value = calculate_differ_states(shepherd_state, Iterations) / Iterations    # ratio over running time
-                    value = calculate_pairwise_differ_states(shepherd_state, Iterations) / Iterations
+                    value = (
+                        calculate_pairwise_differ_states(
+                            shepherd_state, Iterations
+                        )
+                        / Iterations
+                    )
                     states.append(value)
                     # print("value:", value)
             else:
@@ -208,13 +273,19 @@ def calculate_multi_difference(N_sheep, L3):
     return matrix
 
 
-def plot_coordination_ratio(coordinate_rate_1, coordinate_rate_2, coordinate_rate_3, coordinate_rate_4, L3):
+def plot_coordination_ratio(
+    coordinate_rate_1,
+    coordinate_rate_2,
+    coordinate_rate_3,
+    coordinate_rate_4,
+    L3,
+):
     plt.figure(figsize=(8, 6), dpi=300)
     x = np.arange(1, 5)
-    plt.plot(x, coordinate_rate_1, '^-', color='orange', label="N_sheep = 100")
-    plt.plot(x, coordinate_rate_2, '^-', color='cyan', label="N_sheep = 200")
-    plt.plot(x, coordinate_rate_3, '^-', color='green', label="N_sheep = 300")
-    plt.plot(x, coordinate_rate_4, '^-', color='blue', label="N_sheep = 400")
+    plt.plot(x, coordinate_rate_1, "^-", color="orange", label="N_sheep = 100")
+    plt.plot(x, coordinate_rate_2, "^-", color="cyan", label="N_sheep = 200")
+    plt.plot(x, coordinate_rate_3, "^-", color="green", label="N_sheep = 300")
+    plt.plot(x, coordinate_rate_4, "^-", color="blue", label="N_sheep = 400")
 
     plt.xticks(x, ["N = 2", "N = 3", "N = 4", "N = 5"])
     plt.title("L3 = " + str(L3))

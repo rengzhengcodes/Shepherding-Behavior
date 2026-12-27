@@ -14,12 +14,21 @@ def get_dict_of_data(l3, N_sheep, N_shepherd, data_folder):
     count = 0  # count repetitions
     for file in files:
         if not os.path.isdir(file):
-            keyword = "N_sheep=" + str(N_sheep) + "_N_shepherd=" + str(N_shepherd) + "_L3=" + str(l3)
+            keyword = (
+                "N_sheep="
+                + str(N_sheep)
+                + "_N_shepherd="
+                + str(N_shepherd)
+                + "_L3="
+                + str(l3)
+            )
             if keyword in file:
                 count = count + 1
                 file_name_string = os.path.splitext(file)[0].split("_")
                 for item in file_name_string:
-                    if "tick" in item:  # get final ticks from the file name "tick = ..."
+                    if (
+                        "tick" in item
+                    ):  # get final ticks from the file name "tick = ..."
                         dic[keyword].append(int(item.split("=")[1]))
     # print(keyword)
     # print(count)
@@ -28,7 +37,9 @@ def get_dict_of_data(l3, N_sheep, N_shepherd, data_folder):
     return data
 
 
-def plot_time_sheep_L2(list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR, L2):
+def plot_time_sheep_L2(
+    list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR, L2
+):
     for l3 in list_of_L3:
         for N_shepherd in list_of_N_shepherd:
             Success_Rate = []
@@ -37,7 +48,9 @@ def plot_time_sheep_L2(list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR
             Std_Time = []
             # print("N_sheep:", N_sheep)
             for N_sheep in list_of_N_sheep:
-                data_folder = path + "/L3=" + str(l3) + "/N_sheep=" + str(N_sheep) + "/"
+                data_folder = (
+                    path + "/L3=" + str(l3) + "/N_sheep=" + str(N_sheep) + "/"
+                )
                 # print("N_shepherd:", N_shepherd)
                 data = get_dict_of_data(l3, N_sheep, N_shepherd, data_folder)
                 data_time = [t * 0.01 for t in data]  # seconds
@@ -50,21 +63,37 @@ def plot_time_sheep_L2(list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR
             X = list_of_N_sheep
             labels = ["N = " + str(n_sheep) for n_sheep in list_of_N_sheep]
             if SR == False:
-                plt.errorbar(X, Time, yerr=Std_Time, fmt="-o", label="Ratio_of_L2 = " + str(L2))
+                plt.errorbar(
+                    X,
+                    Time,
+                    yerr=Std_Time,
+                    fmt="-o",
+                    label="Ratio_of_L2 = " + str(L2),
+                )
                 plt.ylim(600, 2200)
             else:
-                plt.errorbar(X, Success_Rate, yerr=Std_Success_Rate, fmt="-o", label="Ratio_of_L2 = " + str(L2))
+                plt.errorbar(
+                    X,
+                    Success_Rate,
+                    yerr=Std_Success_Rate,
+                    fmt="-o",
+                    label="Ratio_of_L2 = " + str(L2),
+                )
                 plt.ylim(0.0004, 0.0014)
             plt.xticks(X, labels)
     return
 
 
-def plot_time_shepherd_force(list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR):
+def plot_time_shepherd_force(
+    list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR
+):
     for l3 in list_of_L3:
         # plt.figure(figsize=(8, 6), dpi=300)
         plt.figure()
         for N_sheep in list_of_N_sheep:
-            data_folder = path + "/L3=" + str(l3) + "/N_sheep=" + str(N_sheep) + "/"
+            data_folder = (
+                path + "/L3=" + str(l3) + "/N_sheep=" + str(N_sheep) + "/"
+            )
             Success_Rate = []
             Std_Success_Rate = []
             Time = []
@@ -86,12 +115,26 @@ def plot_time_shepherd_force(list_of_L3, list_of_N_sheep, list_of_N_shepherd, pa
             # print(Time)
             # print(success_rate)
             X = list_of_N_shepherd
-            labels = ["N = " + str(n_shepherd) for n_shepherd in list_of_N_shepherd]
+            labels = [
+                "N = " + str(n_shepherd) for n_shepherd in list_of_N_shepherd
+            ]
             if SR == False:
-                plt.errorbar(X, Time, yerr=Std_Time, fmt="-o", label="N_sheep = " + str(N_sheep))
+                plt.errorbar(
+                    X,
+                    Time,
+                    yerr=Std_Time,
+                    fmt="-o",
+                    label="N_sheep = " + str(N_sheep),
+                )
                 plt.ylim(400, 2200)
             else:
-                plt.errorbar(X, Success_Rate, yerr=Std_Success_Rate, fmt="-o", label="N_sheep = " + str(N_sheep))
+                plt.errorbar(
+                    X,
+                    Success_Rate,
+                    yerr=Std_Success_Rate,
+                    fmt="-o",
+                    label="N_sheep = " + str(N_sheep),
+                )
                 plt.ylim(0.0004, 0.002)
             plt.xticks(X, labels)
         plt.title("L3 = " + str(l3))
@@ -167,4 +210,6 @@ list_of_N_shepherd = [i for i in range(1, 6)]
 SR = True  # success rate
 
 # plot time as a function of the number of shepherds
-plot_time_shepherd_force(list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR)
+plot_time_shepherd_force(
+    list_of_L3, list_of_N_sheep, list_of_N_shepherd, path, SR
+)
