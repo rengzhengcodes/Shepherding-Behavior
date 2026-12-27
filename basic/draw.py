@@ -2,10 +2,9 @@ import numba as nb
 import numpy as np
 from scipy.spatial import ConvexHull
 import matplotlib.pyplot as plt
-import os, sys
+import os
 
 # import shutil
-from turtle import *
 from basic.columns import (
     AGENT_X,
     AGENT_Y,
