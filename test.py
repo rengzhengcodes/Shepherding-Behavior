@@ -120,44 +120,13 @@ def run_target(rep):
     Args:
         @param rep: The repetition number, used as a seed.
     """
-    print("Starting repetition", rep)
-    seed_run(rep)
-    agents = initiate(N_SHEEP, N_SHEPHERD, SPACE_X, SPACE_Y, TARGET_SIZE)
-    shepherd = initiate_shepherds(0, N_SHEPHERD, L3)
-    # self-organized flocking
-    for tick in range(TICK):
-        agents_update, shepherd_update, _ = evolve(
-            agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE
-        )
-        agents = agents_update
-        shepherd = shepherd_update
-    # prepare the shepherd
-    shepherd = initiate_shepherds(N_SHEPHERD, N_SHEEP, L3)
-    final_tick = ITERATIONS
-    # continue the sheep data with shepherd
-    for tick in range(ITERATIONS):
-        # start evolve function
-        agents_update, shepherd_update, _ = evolve(
-            agents, shepherd, TARGET_X, TARGET_Y, TARGET_SIZE
-        )
-        # update data
-        agents = agents_update
-        shepherd = shepherd_update
-        # print(tick)
+    return run(
+        rep,
+        "target",
+        target_of=lambda agents: (TARGET_X, TARGET_Y),
+        size=TARGET_SIZE,
         # stop program if all the sheep are in the "staying" mode;
-        if sum(agents[:, AGENT_STATE]) == N_SHEEP:  # finish
-            final_tick = tick
-            break
-
-    # Output logging, print the final tick.
-    return build_results(
-        experiment_type="target",
-        target_x=TARGET_X,
-        target_y=TARGET_Y,
-        target_size=TARGET_SIZE,
-        rep=rep,
-        final_tick=final_tick,
-        success=bool(np.all(agents[:, AGENT_STATE] == 1)),
+        done=lambda agents, target: sum(agents[:, AGENT_STATE]) == N_SHEEP,
     )
 
 
@@ -167,56 +136,72 @@ def run_morph(rep):
     Args:
         @param rep: The repetition number, used as a seed.
     """
+    #! @note L2 is defined in initiate_agent and copied here for brevity.
+    l2 = 10 * (np.sqrt(N_SHEEP)) * 2 / 3
+    return run(
+        rep,
+        "morphology",
+        # Defines the target as the global center of mass.
+        target_of=lambda agents: (
+            np.mean(agents[:, AGENT_X]),
+            np.mean(agents[:, AGENT_Y]),
+        ),
+        size=l2,  # also reported as the target size
+        # stop program if all the sheep are within L2 of the center of mass.
+        done=lambda agents, center: np.all(
+            np.sqrt(
+                (agents[:, AGENT_X] - center[0]) ** 2
+                + (agents[:, AGENT_Y] - center[1]) ** 2
+            )
+            < l2
+        ),
+        draw=DRAW,
+    )
+
+
+def run(rep, experiment_type, target_of, size, done, draw=False):
+    """
+    Runs one repetition: flocking without shepherds, then the herding.
+    Args:
+        @param rep: The repetition number, used as a seed.
+        @param experiment_type: Which driver this is, for the result record.
+        @param target_of: Gives this tick's target (x, y) from the sheep.
+        @param size: Radius of the target while herding.
+        @param done: Tells from the sheep and the target whether to stop.
+        @param draw: Whether to draw the run.
+    """
     print("Starting repetition", rep)
     seed_run(rep)
     agents = initiate(N_SHEEP, N_SHEPHERD, SPACE_X, SPACE_Y, TARGET_SIZE)
     shepherds = initiate_shepherds(0, N_SHEPHERD, L3)
     # self-organized flocking
     for tick in range(TICK):
-        # Defines the target as the global center of mass.
-        center: tuple[float, float] = (
-            np.mean(agents[:, AGENT_X]),
-            np.mean(agents[:, AGENT_Y]),
-        )
-        agents, shepherds, _ = evolve(agents, shepherds, *center, TARGET_SIZE)
+        target = target_of(agents)
+        agents, shepherds, _ = evolve(agents, shepherds, *target, TARGET_SIZE)
     # prepare the shepherds and record data
     shepherds = initiate_shepherds(N_SHEPHERD, N_SHEEP, L3)
-    frames = ITERATIONS if DRAW else 0  # only the drawing reads them
+    frames = ITERATIONS if draw else 0  # only the drawing reads them
     data_agents = np.zeros((*agents.shape, frames), float)
     data_shepherds = np.zeros((*shepherds.shape, frames), float)
     final_tick = ITERATIONS
     # continue the sheep data with shepherds
     success: bool = False  # whether the simulation was successful
-    #! @note L2 is defined in initiate_agent and copied here for brevity.
-    # Loop-invariant, so hoisted out: it is also reported in the results.
-    l2 = 10 * (np.sqrt(N_SHEEP)) * 2 / 3
     for tick in range(ITERATIONS):
-        # Defines the target as the global center of mass.
-        center: tuple[float, float] = (
-            np.mean(agents[:, AGENT_X]),
-            np.mean(agents[:, AGENT_Y]),
-        )
+        target = target_of(agents)  # before the sheep move
         # start evolve function
-        agents, shepherds, _ = evolve(agents, shepherds, *center, l2)
-        if DRAW:
+        agents, shepherds, _ = evolve(agents, shepherds, *target, size)
+        if draw:
             # save data
             data_agents[:, :, tick] = agents
             data_shepherds[:, :, tick] = shepherds
         # print(tick)
-        # stop program if all the sheep are within L2 of the center of mass.
-        if np.all(
-            np.sqrt(
-                (agents[:, AGENT_X] - center[0]) ** 2
-                + (agents[:, AGENT_Y] - center[1]) ** 2
-            )
-            < l2
-        ):  # finish
+        if done(agents, target):  # finish
             final_tick = tick
             success = True
             break
 
     # Draws the results.
-    if DRAW:
+    if draw:
         folder_path = f"results/morphology_attraction_naïve/{MODE}"
         draw_dynamic(
             final_tick,
@@ -224,7 +209,7 @@ def run_morph(rep):
             data_shepherds,
             BOUNDARY_X,
             BOUNDARY_Y,
-            *center,
+            *target,
             TARGET_SIZE,
             L3,
             MODE=MODE,
@@ -256,12 +241,11 @@ def run_morph(rep):
         shutil.rmtree(f"{folder_path}/repetition_{rep}")
 
     # Output logging, print the final tick.
-    # Morphology success is judged against l2, so l2 is reported as the target size.
     return build_results(
-        experiment_type="morphology",
-        target_x=center[0],
-        target_y=center[1],
-        target_size=l2,
+        experiment_type=experiment_type,
+        target_x=target[0],
+        target_y=target[1],
+        target_size=size,
         rep=rep,
         final_tick=final_tick,
         success=success,
