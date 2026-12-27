@@ -947,10 +947,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                     )
                     # Converts max agent index in visible hull to the original index.
                     max_agent_index = visible_hull[max_agent_index]
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have furthest agent identification implemented."
-                    )
 
             match MODE:
                 case 1:
@@ -969,10 +965,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                         )
                     )
                     strays = distance_agent_mass > d_furthest
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have collect agent identification implemented."
-                    )
 
             # switch to collect mode if the furthest agent strays while moving,
             # or if the drive agent is staying:  ??? to be checked;
@@ -1021,10 +1013,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                             l0,
                         )
                     )
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have collect mode implemented."
-                    )
 
             # repulsion from other shepherd and attraction from the furthest agent;
             F_x = force_x + f_x_other_shepherd
@@ -1055,10 +1043,6 @@ def herd(agents, shepherd, target_place_x, target_place_y):
                 case 0 | 2 | 3 | 4:
                     # if the agent is closer enough to the center or the agents are staying inside the circle;
                     close = distance_agent_mass <= d_furthest
-                case _:
-                    raise NotImplementedError(
-                        f"Mode {MODE} does not have a way to exit collect mode."
-                    )
             if close or agents[int(collect_agent_id)][AGENT_STATE] == 1.0:
                 shepherd[shepherd_index][
                     SHEPHERD_STATE
