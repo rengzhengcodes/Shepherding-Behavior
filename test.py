@@ -258,8 +258,7 @@ def run_morph(rep):
         shutil.rmtree(f"{folder_path}/repetition_{rep}")
 
     # Output logging, print the final tick.
-    # target_size is l2, not TARGET_SIZE: l2 is what the measured loop actually
-    # passed to evolve and what the success criterion was measured against.
+    # Morphology success is judged against l2, so l2 is reported as the target size.
     return build_results(
         experiment_type="morphology",
         target_x=center[0],
